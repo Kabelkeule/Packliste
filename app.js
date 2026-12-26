@@ -58,7 +58,7 @@ let tHid;
 {const el=(t,id,txt,c)=>{const e=document.createElement(t);if(id)e.id=id;e.textContent=txt||'';e.className=c||'';if(t==='button')e.type='button';return e};
   const m=el('button','t-mode','','out');m.style.cssText='width:100%;margin-top:10px';$('t-all').after(m);
   const g=el('div','t-hid'),b=el('button','t-back','Alle wieder einblenden','out');b.style.cssText='width:100%;margin-top:12px';g.append(el('h3'),el('ul'),b);
-  const h=el('button','hide','','out');h.style.cssText='flex:1 1 100%;order:-1';$('del').before(h);tHid=g}
+  const h=el('button','hide','','out');h.style.cssText='flex:1 1 100%;order:-1';const l=el('button','learn','In die Vorlage übernehmen','out');l.style.cssText='flex:1 1 100%;order:-1';$('del').before(h,l);tHid=g}
 let db=null,items=[],tpl=[],tplReady=false,editTpl=null,editNew=null,hideMode=false,tplWho='p1',ready=false,view='all',onlyOpen=false,editId=null,undoFn=null,toastT,tripT,tripSaved='';
 const rows=new Map(),chain=new Map();
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
@@ -148,15 +148,18 @@ document.querySelectorAll('.add').forEach(f=>f.onsubmit=e=>{e.preventDefault();c
   if(!neu.length)return;
   // Steht die Sache genau so in der Vorlage, kommt sie direkt in den Koffer. Alles andere öffnet erst das Fenster.
   const t=neu.map(q=>inTpl(p.text,q));
-  if(t.every(Boolean))many(neu.map((q,k)=>pack(q,t[k],p.qty>1?p.qty:t[k].qty,k))).then(back);else{i.value=s;draw();openNew(neu.length>1?'all':neu[0],p,i)}});
+  if(t.every(Boolean))many(neu.flatMap((q,k)=>[...learn(q,t[k]).jobs,pack(q,t[k],p.qty>1?p.qty:t[k].qty,k)])).then(back);else{i.value=s;draw();openNew(neu.length>1?'all':neu[0],p,i)}});
 
 const err=m=>{$('e-err').textContent=m||'';$('e-err').hidden=!m};
 // Neuer Eintrag: gleiches Fenster wie beim Bearbeiten, gespeichert wird erst mit „Speichern“
 function openNew(w,p,input){editNew={w,input};editId=null;editTpl=null;err();$('h-edit').textContent=w==='tpl'?'Neu in der Vorlage':'Neu hinzufügen';$('e-text').value=p.text;$('e-qty').value=p.qty;$('e-cat').value=guess(p.text);
-  $('l-who').hidden=w==='tpl';$('copy').hidden=$('del').hidden=$('hide').hidden=true;$('e-all')?.remove();
+  $('l-who').hidden=w==='tpl';$('copy').hidden=$('del').hidden=$('hide').hidden=$('learn').hidden=true;$('e-all')?.remove();
   if(w==='all'){const o=document.createElement('option');o.id='e-all';o.value='all';o.textContent=P.map(q=>N[q]).join(' und ');$('e-who').prepend(o)}
   if(w!=='tpl')$('e-who').value=w;
   if(touch.matches)document.activeElement?.blur();$('d-edit').showModal();if(touch.matches)document.activeElement?.blur()}
+// Neues kommt immer auch in die Vorlage des Koffers, damit es bei der nächsten Reise wieder da ist
+const learn=(w,f,k=0)=>{const d=inTpl(f.text,w);if(d)return{id:d.id,jobs:d.hid?[['tpl/'+d.id,x=>x.update({hid:false})]]:[]};
+  const id=db.collection('tpl').doc().id;return{id,jobs:[['tpl/'+id,x=>x.set({text:f.text,qty:f.qty,cat:f.cat,who:w,at:Date.now()+k})]]}};
 function saveNew(f){const{w,input}=editNew;
   if(w==='tpl'){if(inTpl(f.text,tplWho))return err('„'+f.text+'“ steht schon in der Vorlage.');
     const id=db.collection('tpl').doc().id;input.value='';$('d-edit').close();
@@ -164,8 +167,8 @@ function saveNew(f){const{w,input}=editNew;
   const all=f.who==='all'?P:[f.who],neu=all.filter(q=>!inCase(q,f.text));
   if(!neu.length)return err('„'+f.text+'“ steht schon '+all.map(q=>BEI[q]).join(' und ')+'.');
   input.value='';$('d-edit').close();
-  many(neu.map((q,k)=>put({...f,who:q,done:false,at:Date.now()+k}))).then(ok=>ok&&toast('„'+f.text+'“ liegt jetzt '+neu.map(q=>BEI[q]).join(' und ')+'.'));draw()}
-function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=d.cat;$('l-who').hidden=$('copy').hidden=!!editTpl;$('hide').hidden=!editTpl;if(t)$('hide').textContent=t.hid?'Wieder einblenden':'Für diese Reise ausblenden';
+  many(neu.flatMap((q,k)=>{const l=learn(q,f,k);return[...l.jobs,put({...f,who:q,done:false,at:Date.now()+k,tid:l.id})]})).then(ok=>ok&&toast('„'+f.text+'“ liegt jetzt '+neu.map(q=>BEI[q]).join(' und ')+' und steht in der Vorlage.'));draw()}
+function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=d.cat;$('l-who').hidden=$('copy').hidden=!!editTpl;$('hide').hidden=!editTpl;$('learn').hidden=!!t||!!inTpl(x.text,x.who);if(t)$('hide').textContent=t.hid?'Wieder einblenden':'Für diese Reise ausblenden';
   if(!t){$('e-who').value=d.who;$('copy').replaceChildren(...K.filter(w=>w!==x.who).map(w=>{const b=document.createElement('button');b.type='button';b.className='out';b.textContent=w==='flug'?'Ins Flugzeug kopieren':'Für '+N[w]+' kopieren';b.onclick=()=>copyTo(w);return b}))}if(!$('d-edit').open)$('d-edit').showModal()}
 const form=()=>({text:$('e-text').value.trim(),qty:Math.min(99,Math.max(1,Math.round(+$('e-qty').value)||1)),cat:$('e-cat').value,who:$('e-who').value});
 $('f-edit').onsubmit=e=>{e.preventDefault();const f=form(),id=editId;if(!f.text||!can())return;
@@ -205,6 +208,7 @@ function drawTpl(){const own=tplOf(tplWho);$('h-tpl').textContent=tplWho==='flug
 const hide=(ids,v)=>many(ids.map(i=>['tpl/'+i,d=>d.update({hid:v})]));
 $('t-mode').onclick=()=>{hideMode=!hideMode;drawTpl()};
 tHid.lastChild.onclick=()=>{if(can())hide(tplOf(tplWho,true).filter(t=>t.hid).map(t=>t.id),false)};
+$('learn').onclick=()=>{const x=items.find(y=>y.id===editId);if(!x||!can())return;$('d-edit').close();const l=learn(x.who,x);many([...l.jobs,[path(x.id),d=>d.update({tid:l.id})]]).then(ok=>ok&&toast('„'+x.text+'“ steht jetzt in der Vorlage.'))};
 $('hide').onclick=()=>{const t=editTpl;if(!t||!can())return;$('d-edit').close();hide(t.ids,!t.hid).then(ok=>ok&&toast('„'+t.text+(t.hid?'“ ist wieder da.':'“ ist für diese Reise ausgeblendet.'),()=>hide(t.ids,t.hid)))};
 $('t-all').onclick=()=>{if(can())many(tplOf(tplWho).filter(t=>!find(t)).map((t,k)=>pack(tplWho,t,t.qty,k)))};
 for(const w of K)$('b-tpl-'+w).onclick=()=>{if(!can())return;tplWho=w;hideMode=false;drawTpl();$('d-tpl').showModal();$('d-tpl').scrollTop=0};
