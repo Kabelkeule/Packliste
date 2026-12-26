@@ -52,7 +52,7 @@ const norm=t=>t.toLowerCase().replace(/[\s-]+/g,' ').trim(),same=(a,b)=>norm(a)=
 const guess=t=>{const s=t.toLowerCase();const k=tpl.find(x=>same(x.text,t));if(k)return k.cat;const i=HINT.findIndex(r=>r.test(s));return CATS[i<0?5:i]};
 const PEN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
 
-let db=null,items=[],tpl=[],tplReady=false,editTpl=null,tplWho='p1',ready=false,view='all',onlyOpen=false,editId=null,undoFn=null,toastT,tripT,tripSaved='';
+let db=null,items=[],tpl=[],tplReady=false,editTpl=null,editNew=null,tplWho='p1',ready=false,view='all',onlyOpen=false,editId=null,undoFn=null,toastT,tripT,tripSaved='';
 const rows=new Map(),chain=new Map();
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 
@@ -133,18 +133,35 @@ document.querySelectorAll('.add').forEach(f=>f.onsubmit=e=>{e.preventDefault();c
   const p=parse(s),back=ok=>{if(!ok&&!i.value){i.value=s;draw()}};
   if(w==='tpl'){if(!tplReady)return;i.value='';snap();const d=inTpl(p.text,tplWho);
     if(d)return toast('„'+d.text+'“ steht schon in der Vorlage.',more('tpl/',[d],p.qty),'Menge +'+p.qty);
-    const id=db.collection('tpl').doc().id,cat=guess(p.text);
-    many([['tpl/'+id,q=>q.set({...p,cat,who:tplWho,at:Date.now()})]]).then(ok=>{back(ok);if(ok){trows.get(id)?.scrollIntoView({block:'center'});toast('„'+p.text+'“ steht jetzt unter '+cat+'.')}});return}
+    i.value=s;return openNew('tpl',p,i)}
   i.value='';if(!touch.matches)i.focus();snap();draw();
   const all=w==='all'?P:[w],dup=all.map(q=>inCase(q,p.text)).filter(Boolean),neu=all.filter(q=>!inCase(q,p.text));
   if(dup.length)toast('„'+dup[0].text+'“ steht schon '+dup.map(x=>BEI[x.who]).join(' und ')+'.',more('items/',dup,p.qty),'Menge +'+p.qty);
-  if(neu.length)many(neu.map((q,k)=>{const t=inTpl(p.text,q)||inTpl(p.text);return t?pack(q,t,p.qty>1?p.qty:t.qty,k):put({who:q,...p,cat:guess(p.text),done:false,at:Date.now()+k})})).then(back)});
+  if(!neu.length)return;
+  // Steht die Sache genau so in der Vorlage, kommt sie direkt in den Koffer. Alles andere öffnet erst das Fenster.
+  const t=neu.map(q=>inTpl(p.text,q));
+  if(t.every(Boolean))many(neu.map((q,k)=>pack(q,t[k],p.qty>1?p.qty:t[k].qty,k))).then(back);else{i.value=s;draw();openNew(neu.length>1?'all':neu[0],p,i)}});
 
 const err=m=>{$('e-err').textContent=m||'';$('e-err').hidden=!m};
-function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=d.cat;$('l-who').hidden=$('copy').hidden=!!editTpl;
+// Neuer Eintrag: gleiches Fenster wie beim Bearbeiten, gespeichert wird erst mit „Speichern“
+function openNew(w,p,input){editNew={w,input};editId=null;editTpl=null;err();$('h-edit').textContent=w==='tpl'?'Neu in der Vorlage':'Neu hinzufügen';$('e-text').value=p.text;$('e-qty').value=p.qty;$('e-cat').value=guess(p.text);
+  $('l-who').hidden=w==='tpl';$('copy').hidden=$('del').hidden=true;$('e-all')?.remove();
+  if(w==='all'){const o=document.createElement('option');o.id='e-all';o.value='all';o.textContent=P.map(q=>N[q]).join(' und ');$('e-who').prepend(o)}
+  if(w!=='tpl')$('e-who').value=w;
+  if(touch.matches)document.activeElement?.blur();$('d-edit').showModal();if(touch.matches)document.activeElement?.blur()}
+function saveNew(f){const{w,input}=editNew;
+  if(w==='tpl'){if(inTpl(f.text,tplWho))return err('„'+f.text+'“ steht schon in der Vorlage.');
+    const id=db.collection('tpl').doc().id;input.value='';$('d-edit').close();
+    return many([['tpl/'+id,d=>d.set({text:f.text,qty:f.qty,cat:f.cat,who:tplWho,at:Date.now()})]]).then(ok=>{if(ok){trows.get(id)?.scrollIntoView({block:'center'});toast('„'+f.text+'“ steht jetzt unter '+f.cat+'.')}})}
+  const all=f.who==='all'?P:[f.who],neu=all.filter(q=>!inCase(q,f.text));
+  if(!neu.length)return err('„'+f.text+'“ steht schon '+all.map(q=>BEI[q]).join(' und ')+'.');
+  input.value='';$('d-edit').close();
+  many(neu.map((q,k)=>put({...f,who:q,done:false,at:Date.now()+k}))).then(ok=>ok&&toast('„'+f.text+'“ liegt jetzt '+neu.map(q=>BEI[q]).join(' und ')+'.'));draw()}
+function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=d.cat;$('l-who').hidden=$('copy').hidden=!!editTpl;
   if(!t){$('e-who').value=d.who;$('copy').replaceChildren(...K.filter(w=>w!==x.who).map(w=>{const b=document.createElement('button');b.type='button';b.className='out';b.textContent=w==='flug'?'Ins Flugzeug kopieren':'Für '+N[w]+' kopieren';b.onclick=()=>copyTo(w);return b}))}if(!$('d-edit').open)$('d-edit').showModal()}
 const form=()=>({text:$('e-text').value.trim(),qty:Math.min(99,Math.max(1,Math.round(+$('e-qty').value)||1)),cat:$('e-cat').value,who:$('e-who').value});
 $('f-edit').onsubmit=e=>{e.preventDefault();const f=form(),id=editId;if(!f.text||!can())return;
+  if(editNew)return saveNew(f);
   if(editTpl){const e=editTpl,f2={};for(const k of['text','qty','cat'])if(f[k]!==e[k])f2[k]=f[k];
     const docs=tpl.filter(y=>e.ids.includes(y.id));if(!docs.length||!Object.keys(f2).length)return $('d-edit').close();
     for(const y of docs)if(!same(y.text,f.text)&&inTpl(f.text,y.who,y.id))return err('„'+f.text+'“ steht schon in der Vorlage von '+N[y.who]+'.');
@@ -158,7 +175,7 @@ const remove=(l,m)=>many(l.map(x=>[path(x.id),d=>d.delete()])).then(ok=>ok&&toas
 $('del').onclick=()=>{if(!can())return;const id=editId;
   if(editTpl){const l=tpl.filter(y=>editTpl.ids.includes(y.id));$('d-edit').close();if(l.length)many(l.map(y=>['tpl/'+y.id,d=>d.delete()])).then(ok=>ok&&toast('„'+l[0].text+'“ aus der Vorlage gelöscht.',()=>many(l.map(y=>['tpl/'+y.id,d=>d.set({text:y.text,qty:y.qty,cat:y.cat,who:y.who,at:y.at})]))));return}
   const x=items.find(y=>y.id===id);$('d-edit').close();if(x)remove([x],'„'+x.text+'“ gelöscht.')};
-$('d-edit').onclose=()=>{editId=null;snap()};
+$('d-edit').onclose=()=>{editId=null;editNew=null;snap()};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
 const find=t=>has(tplWho,t);
