@@ -46,7 +46,8 @@ h1{margin:0;font-size:17px;font-weight:600}
 .seg [aria-pressed=true]{background:var(--key);color:var(--onkey)}
 #open{border:2px solid var(--key)}
 #open[aria-pressed=true]{background:var(--key);color:var(--onkey)}
-.add{display:flex;gap:8px}
+.add{display:flex;gap:8px;position:relative}
+form.add button.tap{position:absolute;inset:0 56px 0 0;width:auto;height:auto;background:none;border-radius:10px}
 .add input{flex:1}.add button{flex:none}
 #addAll{margin-top:14px}
 #note{margin:14px 0 0;font-weight:600}
@@ -60,7 +61,7 @@ h1{margin:0;font-size:17px;font-weight:600}
 </div>
 <button id="open" aria-pressed="false">Nur Offenes</button>
 </div>
-<form class="add" id="addAll" data-who="all"><input id="in-all" aria-label="Für beide suchen oder hinzufügen" placeholder="Für beide suchen/hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button class="key" aria-label="Für beide hinzufügen">+</button></form>
+<form class="add" id="addAll" data-who="all"><input id="in-all" aria-label="Für beide suchen oder hinzufügen" placeholder="Für beide suchen/hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button type="button" class="tap" id="tap-all" aria-label="Vorlage aufklappen" hidden></button><button class="key" aria-label="Für beide hinzufügen">+</button></form>
 <div id="allBox" style="--c:var(--key);--oc:var(--onkey)"><button type="button" class="new" id="new-all" hidden></button><div class="sug" id="sug-all" hidden><div class="top2"><h3></h3><button type="button" class="shut">Schließen</button></div><ul></ul></div></div>
 <p id="note" role="status">Packlisten werden geladen …</p>
 <p id="net" role="status" hidden style="margin:14px 0 0;font-weight:600">Offline. Eure Änderungen werden übertragen, sobald du wieder Netz hast.</p>
@@ -114,11 +115,11 @@ li button{flex:none;width:44px;padding:0;color:var(--soft);display:grid;place-it
 <main>
 <div id="cases" class="two">
 <section class="case" id="c-p1" style="--c:var(--p1)" aria-label="Packliste Name 1"><div class="top"><div><h2>Name 1</h2><span class="n"></span></div><div class="track"><i></i></div></div>
-<div class="in"><form class="add" data-who="p1"><input id="in-p1" aria-label="Bei Name 1 suchen oder hinzufügen" placeholder="Suchen oder hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button aria-label="Für Name 1 hinzufügen">+</button></form><button type="button" class="new" id="new-p1" hidden></button><button type="button" class="out" id="b-tpl-p1">Vorlage Sommerurlaub</button><div class="sug" id="sug-p1" hidden><div class="top2"><h3></h3><button type="button" class="shut">Schließen</button></div><ul></ul></div><div class="list"></div><p class="empty" hidden></p></div></section>
+<div class="in"><form class="add" data-who="p1"><input id="in-p1" aria-label="Bei Name 1 suchen oder hinzufügen" placeholder="Suchen oder hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button type="button" class="tap" id="tap-p1" aria-label="Vorlage aufklappen" hidden></button><button aria-label="Für Name 1 hinzufügen">+</button></form><button type="button" class="new" id="new-p1" hidden></button><button type="button" class="out" id="b-tpl-p1">Vorlage Sommerurlaub</button><div class="sug" id="sug-p1" hidden><div class="top2"><h3></h3><button type="button" class="shut">Schließen</button></div><ul></ul></div><div class="list"></div><p class="empty" hidden></p></div></section>
 <section class="case" id="c-p2" style="--c:var(--p2)" aria-label="Packliste Name 2"><div class="top"><div><h2>Name 2</h2><span class="n"></span></div><div class="track"><i></i></div></div>
-<div class="in"><form class="add" data-who="p2"><input id="in-p2" aria-label="Bei Name 2 suchen oder hinzufügen" placeholder="Suchen oder hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button aria-label="Für Name 2 hinzufügen">+</button></form><button type="button" class="new" id="new-p2" hidden></button><button type="button" class="out" id="b-tpl-p2">Vorlage Sommerurlaub</button><div class="sug" id="sug-p2" hidden><div class="top2"><h3></h3><button type="button" class="shut">Schließen</button></div><ul></ul></div><div class="list"></div><p class="empty" hidden></p></div></section>
+<div class="in"><form class="add" data-who="p2"><input id="in-p2" aria-label="Bei Name 2 suchen oder hinzufügen" placeholder="Suchen oder hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button type="button" class="tap" id="tap-p2" aria-label="Vorlage aufklappen" hidden></button><button aria-label="Für Name 2 hinzufügen">+</button></form><button type="button" class="new" id="new-p2" hidden></button><button type="button" class="out" id="b-tpl-p2">Vorlage Sommerurlaub</button><div class="sug" id="sug-p2" hidden><div class="top2"><h3></h3><button type="button" class="shut">Schließen</button></div><ul></ul></div><div class="list"></div><p class="empty" hidden></p></div></section>
 <section class="case" id="c-flug" style="--c:var(--flug)" aria-label="Packliste Flugzeug"><div class="top"><div><h2>Flugzeug</h2><span class="n"></span></div><div class="track"><i></i></div></div>
-<div class="in"><form class="add" data-who="flug"><input id="in-flug" aria-label="Im Flugzeug-Koffer suchen oder hinzufügen" placeholder="Suchen oder hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button aria-label="In den Flugzeug-Koffer">+</button></form><button type="button" class="new" id="new-flug" hidden></button><button type="button" class="out" id="b-tpl-flug">Vorlage Flugzeug</button><div class="sug" id="sug-flug" hidden><div class="top2"><h3></h3><button type="button" class="shut">Schließen</button></div><ul></ul></div><div class="list"></div><p class="empty" hidden></p></div></section>
+<div class="in"><form class="add" data-who="flug"><input id="in-flug" aria-label="Im Flugzeug-Koffer suchen oder hinzufügen" placeholder="Suchen oder hinzufügen" maxlength="80" autocomplete="off" enterkeyhint="done"><button type="button" class="tap" id="tap-flug" aria-label="Vorlage aufklappen" hidden></button><button aria-label="In den Flugzeug-Koffer">+</button></form><button type="button" class="new" id="new-flug" hidden></button><button type="button" class="out" id="b-tpl-flug">Vorlage Flugzeug</button><div class="sug" id="sug-flug" hidden><div class="top2"><h3></h3><button type="button" class="shut">Schließen</button></div><ul></ul></div><div class="list"></div><p class="empty" hidden></p></div></section>
 </div>
 <div class="tools"><button class="out" id="b-reset">Alle Haken entfernen</button><button class="out" id="b-clear">Listen leeren</button><button class="out" id="b-names">Namen ändern</button></div>
 </main>

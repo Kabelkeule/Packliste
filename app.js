@@ -99,7 +99,7 @@ function drawSug(k){const who=k==='all'?P:[k],i=$('in-'+k),q=k==='all'&&view!=='
   box.hidden=!l.length&&!full;box.querySelector('h3').textContent=full?'Alles aus der Vorlage ist schon eingepackt':k==='flug'?'Vorlage Flugzeug':'Vorlage Sommerurlaub';box.querySelector('.shut').hidden=!!q;
   let cat='';
   place(ul,l.flatMap(t=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),e=document.createElement('em'),m=lack(t);b.type='button';n.textContent=(t.qty>1?t.qty+'× ':'')+t.text;e.textContent=k!=='all'?'Einpacken':m.length>1?'Für beide':(t.of.length>1?'Nur noch ':'Für ')+N[m[0]];b.append(n,e);const pen=document.createElement('button');pen.type='button';pen.className='pen';pen.innerHTML=PEN;pen.setAttribute('aria-label',t.text+' in der Vorlage bearbeiten');pen.onclick=()=>openEdit(t.id,null,t);li.append(b,pen);
-    b.onclick=()=>{const m=lack(t);if(!can()||!m.length)return;const z=parse(i.value.trim()).qty;i.value='';i.focus({preventScroll:true});snap();
+    b.onclick=()=>{const m=lack(t);if(!can()||!m.length)return;const z=parse(i.value.trim()).qty;i.value='';if(!touch.matches)i.focus({preventScroll:true});snap();
       many(m.map((w,y)=>pack(w,t,z>1?z:t.qty,y)));draw();toast('„'+t.text+'“ liegt jetzt '+m.map(w=>BEI[w]).join(' und ')+'.')};if(q||t.cat===cat)return[li];cat=t.cat;const g=document.createElement('li');g.className='g';g.textContent=cat;return[g,li]}));ul.scrollTop=top;return l.length}
 const pack=(w,t,qty,k=0)=>{const d=inTpl(t.text,w)||t;return put({who:w,text:d.text,qty,cat:d.cat,done:false,at:Date.now()+k,tid:d.id})};
 function drawNew(k){const m=parse($('in-'+k).value.trim()),q=k==='all'&&view!=='all'?'':query(k),b=$('new-'+k);
@@ -133,7 +133,7 @@ document.querySelectorAll('.add').forEach(f=>f.onsubmit=e=>{e.preventDefault();c
     if(d)return toast('„'+d.text+'“ steht schon in der Vorlage.',more('tpl/',[d],p.qty),'Menge +'+p.qty);
     const id=db.collection('tpl').doc().id,cat=guess(p.text);
     many([['tpl/'+id,q=>q.set({...p,cat,who:tplWho,at:Date.now()})]]).then(ok=>{back(ok);if(ok){trows.get(id)?.scrollIntoView({block:'center'});toast('„'+p.text+'“ steht jetzt unter '+cat+'.')}});return}
-  i.value='';i.focus();snap();draw();
+  i.value='';if(!touch.matches)i.focus();snap();draw();
   const all=w==='all'?P:[w],dup=all.map(q=>inCase(q,p.text)).filter(Boolean),neu=all.filter(q=>!inCase(q,p.text));
   if(dup.length)toast('„'+dup[0].text+'“ steht schon '+dup.map(x=>BEI[x.who]).join(' und ')+'.',more('items/',dup,p.qty),'Menge +'+p.qty);
   if(neu.length)many(neu.map((q,k)=>{const t=inTpl(p.text,q)||inTpl(p.text);return t?pack(q,t,p.qty>1?p.qty:t.qty,k):put({who:q,...p,cat:guess(p.text),done:false,at:Date.now()+k})})).then(back)});
@@ -192,15 +192,18 @@ $('trip').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 const state=()=>({view,onlyOpen,drafts:Object.fromEntries(['all','tpl',...K].map(k=>[k,$('in-'+k).value])),edit:editId&&!editTpl?{id:editId,...form()}:null});
 const snap=()=>window.claude?.hot?.snapshot?.(state);
 addEventListener('input',snap);
-// Handy: Der erste Tipp öffnet nur die Vorlage (Feld ist readonly, also ohne Tastatur), der zweite holt die Tastatur
+// Handy: Solange die Vorlage zu ist, liegt eine unsichtbare Fläche (tap-…) über dem Feld. Der erste Tipp trifft sie und
+// klappt nur die Vorlage auf, der zweite trifft das Feld selbst, und iOS öffnet die Tastatur ganz normal.
 const touch=matchMedia('(pointer:coarse)'),hints={};
-const lock=k=>{const i=$('in-'+k);hints[k]??=i.placeholder;i.placeholder=hints[k];i.readOnly=touch.matches&&tplOf(k).length>0};
-const unlock=k=>{const i=$('in-'+k);i.readOnly=false;i.placeholder=hints[k]??i.placeholder;i.blur();i.focus({preventScroll:true})};
+const lock=k=>{const i=$('in-'+k);hints[k]??=i.placeholder;i.placeholder=hints[k];$('tap-'+k).hidden=!(touch.matches&&tplOf(k).length>0)};
+const toTop=k=>{if(innerWidth<680)setTimeout(()=>$('in-'+k).form.scrollIntoView({block:'start'}),300)};
+const unfold=k=>{if(openK===k)return;if(openK)lock(openK);openK=k;openAt=Date.now();$('tap-'+k).hidden=true;$('sug-'+k).lastChild.scrollTop=0;draw()};
 const shut=()=>{const k=openK;if(!k)return;openK=null;lock(k);if(document.activeElement===$('in-'+k))$('in-'+k).blur();draw()};
 // Zuklappen erst nach dem Klick, damit nichts unter dem Finger verrutscht
 document.addEventListener('click',e=>{const p=e.composedPath(),k=openK;if(!k||(Date.now()-openAt<400&&!e.target.closest('.shut'))||p.some(n=>n.nodeName==='DIALOG'||n.id==='toast'))return;if(e.target.closest('.shut')||!p.some(n=>n.id==='sug-'+k||n.id==='new-'+k||n===$('in-'+k).form))shut()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))shut()});
-for(const w of ['all',...K]){$('new-'+w).onclick=()=>$('in-'+w).form.requestSubmit();$('in-'+w).addEventListener('input',draw);$('in-'+w).addEventListener('click',e=>{const i=e.target;if(i.readOnly&&Date.now()-openAt>400)unlock(w)});$('in-'+w).addEventListener('focus',e=>{if(openK!==w){if(openK)lock(openK);openK=w;openAt=Date.now();if(e.target.readOnly)e.target.placeholder='Nochmal tippen zum Schreiben';$('sug-'+w).lastChild.scrollTop=0;draw()}if(innerWidth<680)setTimeout(()=>e.target.form.scrollIntoView({block:'start'}),300)})}
+for(const w of ['all',...K]){$('new-'+w).onclick=()=>$('in-'+w).form.requestSubmit();$('in-'+w).addEventListener('input',draw);$('in-'+w).addEventListener('focus',()=>{unfold(w);if(hints[w])$('in-'+w).placeholder=hints[w];toTop(w)});
+  $('tap-'+w).onclick=()=>{const a=document.activeElement;if(a?.matches('.add input'))a.blur();unfold(w);$('in-'+w).placeholder='Nochmal tippen zum Schreiben';toTop(w)}}
 
 async function start(s){
   s=s||{};$('e-cat').innerHTML=CATS.map(c=>`<option>${c.replace('&','&amp;')}</option>`).join('');
