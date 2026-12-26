@@ -52,7 +52,12 @@ const norm=t=>t.toLowerCase().replace(/[\s-]+/g,' ').trim(),same=(a,b)=>norm(a)=
 const guess=t=>{const s=t.toLowerCase();const k=tpl.find(x=>same(x.text,t));if(k)return k.cat;const i=HINT.findIndex(r=>r.test(s));return CATS[i<0?5:i]};
 const PEN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
 
-let db=null,items=[],tpl=[],tplReady=false,editTpl=null,editNew=null,tplWho='p1',ready=false,view='all',onlyOpen=false,editId=null,undoFn=null,toastT,tripT,tripSaved='';
+let tHid;
+{const el=(t,id,txt,c)=>{const e=document.createElement(t);if(id)e.id=id;e.textContent=txt||'';e.className=c||'';if(t==='button')e.type='button';return e};
+  const m=el('button','t-mode','','out');m.style.cssText='width:100%;margin-top:10px';$('t-all').after(m);
+  const g=el('div','t-hid'),b=el('button','t-back','Alle wieder einblenden','out');b.style.cssText='width:100%;margin-top:12px';g.append(el('h3'),el('ul'),b);
+  const h=el('button','hide','','out');h.style.cssText='flex:1 1 100%;order:-1';$('del').before(h);tHid=g}
+let db=null,items=[],tpl=[],tplReady=false,editTpl=null,editNew=null,hideMode=false,tplWho='p1',ready=false,view='all',onlyOpen=false,editId=null,undoFn=null,toastT,tripT,tripSaved='';
 const rows=new Map(),chain=new Map();
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 
@@ -91,7 +96,7 @@ const hit=(t,q)=>norm(t).includes(q);
 let openK=null,openAt=0;
 const has=(w,t)=>items.find(x=>x.who===w&&t.ids.includes(x.tid))||inCase(w,t.text);
 // Jeder Koffer hat eine eigene Vorlage; „Für beide“ zeigt die von Name 1 und Name 2 zusammengefasst (of: wem die Sache gehört)
-const tplOf=k=>{if(K.includes(k))return tpl.filter(t=>t.who===k);const m=new Map();for(const w of P)for(const t of tpl)if(t.who===w){const n=norm(t.text),e=m.get(n);if(e){e.ids.push(t.id);e.of.push(w)}else m.set(n,{...t,ids:[t.id],of:[w]})}return[...m.values()]};
+const tplOf=(k,hid)=>{const tp=hid?tpl:tpl.filter(t=>!t.hid);if(K.includes(k))return tp.filter(t=>t.who===k);const m=new Map();for(const w of P)for(const t of tp)if(t.who===w){const n=norm(t.text),e=m.get(n);if(e){e.ids.push(t.id);e.of.push(w)}else m.set(n,{...t,ids:[t.id],of:[w]})}return[...m.values()]};
 // Vorschläge und „neu hinzufügen“ für ein Suchfeld: k ist all oder p1
 function drawSug(k){const who=k==='all'?P:[k],i=$('in-'+k),q=k==='all'&&view!=='all'?'':query(k),lack=t=>who.filter(w=>(k!=='all'||t.of.includes(w))&&!has(w,t)),own=tplOf(k);
   const show=q||(openK===k&&(k!=='all'||view==='all')),l=show?own.filter(t=>(!q||hit(t.text,q))&&lack(t).length).sort((a,b)=>q?!norm(a.text).startsWith(q)-!norm(b.text).startsWith(q):CATS.indexOf(a.cat)-CATS.indexOf(b.cat)):[];
@@ -103,7 +108,7 @@ function drawSug(k){const who=k==='all'?P:[k],i=$('in-'+k),q=k==='all'&&view!=='
       many(m.map((w,y)=>pack(w,t,z>1?z:t.qty,y)));draw();toast('„'+t.text+'“ liegt jetzt '+m.map(w=>BEI[w]).join(' und ')+'.')};if(q||t.cat===cat)return[li];cat=t.cat;const g=document.createElement('li');g.className='g';g.textContent=cat;return[g,li]}));ul.scrollTop=top;return l.length}
 const pack=(w,t,qty,k=0)=>{const d=inTpl(t.text,w)||t;return put({who:w,text:d.text,qty,cat:d.cat,done:false,at:Date.now()+k,tid:d.id})};
 function drawNew(k){const m=parse($('in-'+k).value.trim()),q=k==='all'&&view!=='all'?'':query(k),b=$('new-'+k);
-  b.hidden=!q||(k==='all'?P:[k]).every(w=>inCase(w,m.text))||(k==='all'?P.every(w=>inTpl(m.text,w)):!!inTpl(m.text,k));b.textContent='+ „'+(m.qty>1?m.qty+'× ':'')+m.text+'“ '+(k==='all'?'für beide ':'')+'neu hinzufügen'}
+  b.hidden=!q||(k==='all'?P:[k]).every(w=>inCase(w,m.text))||(k==='all'?P:[k]).every(w=>tplOf(w).some(t=>same(t.text,m.text)));b.textContent='+ „'+(m.qty>1?m.qty+'× ':'')+m.text+'“ '+(k==='all'?'für beide ':'')+'neu hinzufügen'}
 function draw(){
   // Platz nach unten, damit jedes Suchfeld ganz nach oben rutschen kann und nicht hinter der Tastatur liegt
   document.querySelector('main').style.paddingBottom=openK&&innerWidth<680?'100vh':'';
@@ -132,6 +137,7 @@ const more=(base,l,q)=>()=>many(l.map(x=>[base+x.id,d=>d.update({qty:Math.min(99
 document.querySelectorAll('.add').forEach(f=>f.onsubmit=e=>{e.preventDefault();const i=f.querySelector('input'),s=i.value.trim(),w=f.dataset.who;if(!s||!can())return;
   const p=parse(s),back=ok=>{if(!ok&&!i.value){i.value=s;draw()}};
   if(w==='tpl'){if(!tplReady)return;i.value='';snap();const d=inTpl(p.text,tplWho);
+    if(d?.hid)return toast('„'+d.text+'“ ist für diese Reise ausgeblendet.',()=>hide(d.ids,false),'Einblenden');
     if(d)return toast('„'+d.text+'“ steht schon in der Vorlage.',more('tpl/',[d],p.qty),'Menge +'+p.qty);
     i.value=s;return openNew('tpl',p,i)}
   i.value='';if(!touch.matches)i.focus();snap();draw();
@@ -145,7 +151,7 @@ document.querySelectorAll('.add').forEach(f=>f.onsubmit=e=>{e.preventDefault();c
 const err=m=>{$('e-err').textContent=m||'';$('e-err').hidden=!m};
 // Neuer Eintrag: gleiches Fenster wie beim Bearbeiten, gespeichert wird erst mit „Speichern“
 function openNew(w,p,input){editNew={w,input};editId=null;editTpl=null;err();$('h-edit').textContent=w==='tpl'?'Neu in der Vorlage':'Neu hinzufügen';$('e-text').value=p.text;$('e-qty').value=p.qty;$('e-cat').value=guess(p.text);
-  $('l-who').hidden=w==='tpl';$('copy').hidden=$('del').hidden=true;$('e-all')?.remove();
+  $('l-who').hidden=w==='tpl';$('copy').hidden=$('del').hidden=$('hide').hidden=true;$('e-all')?.remove();
   if(w==='all'){const o=document.createElement('option');o.id='e-all';o.value='all';o.textContent=P.map(q=>N[q]).join(' und ');$('e-who').prepend(o)}
   if(w!=='tpl')$('e-who').value=w;
   if(touch.matches)document.activeElement?.blur();$('d-edit').showModal();if(touch.matches)document.activeElement?.blur()}
@@ -157,7 +163,7 @@ function saveNew(f){const{w,input}=editNew;
   if(!neu.length)return err('„'+f.text+'“ steht schon '+all.map(q=>BEI[q]).join(' und ')+'.');
   input.value='';$('d-edit').close();
   many(neu.map((q,k)=>put({...f,who:q,done:false,at:Date.now()+k}))).then(ok=>ok&&toast('„'+f.text+'“ liegt jetzt '+neu.map(q=>BEI[q]).join(' und ')+'.'));draw()}
-function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=d.cat;$('l-who').hidden=$('copy').hidden=!!editTpl;
+function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=d.cat;$('l-who').hidden=$('copy').hidden=!!editTpl;$('hide').hidden=!editTpl;if(t)$('hide').textContent=t.hid?'Wieder einblenden':'Für diese Reise ausblenden';
   if(!t){$('e-who').value=d.who;$('copy').replaceChildren(...K.filter(w=>w!==x.who).map(w=>{const b=document.createElement('button');b.type='button';b.className='out';b.textContent=w==='flug'?'Ins Flugzeug kopieren':'Für '+N[w]+' kopieren';b.onclick=()=>copyTo(w);return b}))}if(!$('d-edit').open)$('d-edit').showModal()}
 const form=()=>({text:$('e-text').value.trim(),qty:Math.min(99,Math.max(1,Math.round(+$('e-qty').value)||1)),cat:$('e-cat').value,who:$('e-who').value});
 $('f-edit').onsubmit=e=>{e.preventDefault();const f=form(),id=editId;if(!f.text||!can())return;
@@ -173,7 +179,7 @@ $('f-edit').onsubmit=e=>{e.preventDefault();const f=form(),id=editId;if(!f.text|
 const copyTo=o=>{const x=items.find(y=>y.id===editId);if(!x||!can())return;const f=form();if(!f.text)return;if(inCase(o,f.text))return err('„'+f.text+'“ steht schon '+BEI[o]+'.');$('d-edit').close();many([put({...f,who:o,done:false,at:Date.now()})]).then(ok=>ok&&toast('Liegt jetzt auch '+BEI[o]+'.'))};
 const remove=(l,m)=>many(l.map(x=>[path(x.id),d=>d.delete()])).then(ok=>ok&&toast(m,()=>many(l.map(put))));
 $('del').onclick=()=>{if(!can())return;const id=editId;
-  if(editTpl){const l=tpl.filter(y=>editTpl.ids.includes(y.id));$('d-edit').close();if(l.length)many(l.map(y=>['tpl/'+y.id,d=>d.delete()])).then(ok=>ok&&toast('„'+l[0].text+'“ aus der Vorlage gelöscht.',()=>many(l.map(y=>['tpl/'+y.id,d=>d.set({text:y.text,qty:y.qty,cat:y.cat,who:y.who,at:y.at})]))));return}
+  if(editTpl){const l=tpl.filter(y=>editTpl.ids.includes(y.id));$('d-edit').close();if(l.length)many(l.map(y=>['tpl/'+y.id,d=>d.delete()])).then(ok=>ok&&toast('„'+l[0].text+'“ aus der Vorlage gelöscht.',()=>many(l.map(y=>['tpl/'+y.id,d=>d.set({text:y.text,qty:y.qty,cat:y.cat,who:y.who,at:y.at,hid:y.hid})]))));return}
   const x=items.find(y=>y.id===id);$('d-edit').close();if(x)remove([x],'„'+x.text+'“ gelöscht.')};
 $('d-edit').onclose=()=>{editId=null;editNew=null;snap()};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
@@ -182,18 +188,28 @@ const find=t=>has(tplWho,t);
 const trows=new Map(),tgroups={};
 function trow(t){let li=trows.get(t.id);
   if(!li){const id=t.id;li=document.createElement('li');li.innerHTML='<button type="button" class="pack"><span></span><em></em></button><button type="button">'+PEN+'</button>';
-    li.firstChild.onclick=()=>{const x=tpl.find(y=>y.id===id);if(!x||!can())return;const f=find(x);many([f?[path(f.id),d=>d.delete()]:pack(tplWho,x,x.qty)])};
+    li.firstChild.onclick=()=>{const x=tpl.find(y=>y.id===id);if(!x||!can())return;if(x.hid||hideMode)return void hide([id],!x.hid);const f=find(x);many([f?[path(f.id),d=>d.delete()]:pack(tplWho,x,x.qty)])};
     li.lastChild.onclick=()=>openEdit(id,null,tpl.find(y=>y.id===id));trows.set(id,li)}
-  const on=!!find(t);li.firstChild.setAttribute('aria-pressed',on);li.querySelector('span').textContent=(t.qty>1?t.qty+'× ':'')+t.text;li.querySelector('em').textContent=on?'Im Koffer':'Einpacken';li.lastChild.setAttribute('aria-label',t.text+' in der Vorlage bearbeiten');return li}
+  const on=!!find(t)&&!hideMode&&!t.hid;li.firstChild.setAttribute('aria-pressed',on);li.querySelector('span').textContent=(t.qty>1?t.qty+'× ':'')+t.text;li.querySelector('em').textContent=t.hid?'Einblenden':hideMode?'Ausblenden':on?'Im Koffer':'Einpacken';li.querySelector('span').style.opacity=t.hid?.65:1;li.lastChild.setAttribute('aria-label',t.text+' in der Vorlage bearbeiten');return li}
 function drawTpl(){const own=tplOf(tplWho);$('h-tpl').textContent=tplWho==='flug'?'Vorlage Flugzeug':'Sommerurlaub '+N[tplWho];$('d-tpl').style.setProperty('--c','var(--'+tplWho+')');const ids=new Set(tpl.map(t=>t.id));for(const k of trows.keys())if(!ids.has(k))trows.delete(k);
-  place($('t-list'),CATS.map(k=>{const l=own.filter(t=>t.cat===k);if(!l.length)return null;const g=tgroups[k]??=(()=>{const e=document.createElement('div');e.append(document.createElement('h3'),document.createElement('ul'));e.firstChild.textContent=k;return e})();place(g.lastChild,l.map(trow));return g}).filter(Boolean));
+  const cats=CATS.map(k=>{const l=own.filter(t=>t.cat===k);if(!l.length)return null;const g=tgroups[k]??=(()=>{const e=document.createElement('div');e.append(document.createElement('h3'),document.createElement('ul'));e.firstChild.textContent=k;return e})();place(g.lastChild,l.map(trow));return g}).filter(Boolean);
+  const gone=tplOf(tplWho,true).filter(t=>t.hid);
+  if(gone.length){tHid.firstChild.textContent='Für diese Reise ausgeblendet ('+gone.length+')';place(tHid.children[1],gone.map(trow))}
+  place($('t-list'),gone.length?[...cats,tHid]:cats);
+  $('t-mode').textContent=hideMode?'Fertig mit Ausblenden':'Sachen für diese Reise ausblenden';$('t-mode').setAttribute('aria-pressed',hideMode);$('t-mode').hidden=!own.length&&!hideMode;
   const all=own.length,n=own.filter(find).length;$('t-info').textContent=!tplReady?'Vorlage wird geladen …':all?n+' von '+all+' '+(tplWho==='flug'?'im Flugzeug-Koffer':BEI[tplWho]):'Die Vorlage ist leer. Trag unten etwas ein.';
-  $('t-all').hidden=n===all;$('t-all').textContent=n?'Restliche '+(all-n)+' einpacken':'Alle '+all+' einpacken'}
+  if(hideMode)$('t-info').textContent='Tippe auf alles, was diesmal nicht mitkommt.';$('t-all').hidden=n===all||hideMode;$('t-all').textContent=n?'Restliche '+(all-n)+' einpacken':'Alle '+all+' einpacken'}
+// Ausblenden gilt nur für diese Reise: Die Sache bleibt in der Vorlage (hid) und kommt beim Leeren der Koffer zurück
+const hide=(ids,v)=>many(ids.map(i=>['tpl/'+i,d=>d.update({hid:v})]));
+$('t-mode').onclick=()=>{hideMode=!hideMode;drawTpl()};
+tHid.lastChild.onclick=()=>{if(can())hide(tplOf(tplWho,true).filter(t=>t.hid).map(t=>t.id),false)};
+$('hide').onclick=()=>{const t=editTpl;if(!t||!can())return;$('d-edit').close();hide(t.ids,!t.hid).then(ok=>ok&&toast('„'+t.text+(t.hid?'“ ist wieder da.':'“ ist für diese Reise ausgeblendet.'),()=>hide(t.ids,t.hid)))};
 $('t-all').onclick=()=>{if(can())many(tplOf(tplWho).filter(t=>!find(t)).map((t,k)=>pack(tplWho,t,t.qty,k)))};
-for(const w of K)$('b-tpl-'+w).onclick=()=>{if(!can())return;tplWho=w;drawTpl();$('d-tpl').showModal();$('d-tpl').scrollTop=0};
+for(const w of K)$('b-tpl-'+w).onclick=()=>{if(!can())return;tplWho=w;hideMode=false;drawTpl();$('d-tpl').showModal();$('d-tpl').scrollTop=0};
 $('b-reset').onclick=()=>{if(!can())return;const l=items.filter(x=>x.done&&seen().includes(x.who));if(!l.length)return toast('Es ist nichts abgehakt.');
   const to=v=>many(l.map(x=>[path(x.id),d=>d.update({done:v})]));to(false).then(ok=>ok&&toast('Haken entfernt für '+whose()+'.',()=>to(true)))};
-$('b-clear').onclick=()=>{if(!can())return;const l=items.filter(x=>seen().includes(x.who));if(!l.length)return toast('Hier ist schon alles leer.');remove(l,l.length+(l.length===1?' Eintrag':' Einträge')+' gelöscht.')};
+$('b-clear').onclick=()=>{if(!can())return;const l=items.filter(x=>seen().includes(x.who)),h=tpl.filter(t=>t.hid&&seen().includes(t.who)).map(t=>t.id);if(!l.length&&!h.length)return toast('Hier ist schon alles leer.');
+  many([...l.map(x=>[path(x.id),d=>d.delete()]),...h.map(i=>['tpl/'+i,d=>d.update({hid:false})])]).then(ok=>ok&&toast((l.length?l.length+(l.length===1?' Eintrag':' Einträge')+' gelöscht.':'')+(h.length?' Ausgeblendetes ist wieder da.':''),()=>many([...l.map(put),...h.map(i=>['tpl/'+i,d=>d.update({hid:true})])])))};
 $('undo').onclick=()=>{const f=undoFn;$('toast').hidden=true;undoFn=null;f&&f()};
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{setView(b.dataset.v);snap()});
 $('open').onclick=()=>{onlyOpen=!onlyOpen;draw();snap()};
@@ -240,7 +256,7 @@ async function start(s){
     draw();drawTpl();if(back&&ready){const b=back;back=null;openEdit(b.id,b)}
   },dead);
   db.collection('tpl').onSnapshot(q=>{
-    tpl=q.docs.map(d=>{const x=d.data()||{},who=K.includes(x.who)?x.who:'p1';return{id:d.id,who,ids:[d.id],of:[who],text:String(x.text??''),qty:Math.max(1,+x.qty||1),cat:CATS.includes(x.cat)?x.cat:'Sonstiges',at:+x.at||0}}).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1));
+    tpl=q.docs.map(d=>{const x=d.data()||{},who=K.includes(x.who)?x.who:'p1';return{id:d.id,who,ids:[d.id],of:[who],text:String(x.text??''),qty:Math.max(1,+x.qty||1),cat:CATS.includes(x.cat)?x.cat:'Sonstiges',at:+x.at||0,hid:!!x.hid}}).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1));
     if(!q.metadata.fromCache)tplReady=true;['all',...K].forEach(k=>{if(openK!==k&&document.activeElement!==$('in-'+k))lock(k)});drawTpl();draw()},()=>{tplReady=false;drawTpl()});
   db.doc('meta/names').onSnapshot(d=>setNames(d.exists?d.data():null),()=>{});
   db.doc('meta/trip').onSnapshot(d=>{const n=d.exists?String(d.data().name??''):'';if(document.activeElement!==$('trip')){$('trip').value=n;tripSaved=n}},()=>{});
