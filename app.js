@@ -48,6 +48,8 @@ G('g-form').onsubmit=async e=>{e.preventDefault();const b=G('g-go');b.disabled=t
 const $=i=>document.getElementById(i),P=['p1','p2'],K=[...P,'flug'],N={p1:'Name 1',p2:'Name 2',flug:'Flugzeug'},BEI={p1:'bei Name 1',p2:'bei Name 2',flug:'im Flugzeug-Koffer'}; // P: Personen („Für beide“), K: alle Koffer
 const CATS=['Dokumente & Geld','Kleidung','Bad & Gesundheit','Technik','Unterwegs','Sonstiges'];
 const HINT=[/pass|ausweis|visum|ticket|geld|karte|führerschein|buchung|versicherung/,/shirt|hose|jacke|pull|sock|schuh|kleid|rock|jeans|mütze|schal|bikini|bade(hose|anzug|sachen)|unterwäsche|bh\b|slip|boxer|hemd|bluse|gürtel|mantel|schlafanzug|pyjama|sandale|flipflop|outfit|hut\b|hoodie/,/zahn|creme|deo|shampoo|dusch|seife|medi|tablette|pflaster|rasier|make|parfum|bürste|kamm|föhn|tampon|binde|kontaktlinse|handtuch|kosmetik|balsam/,/lade|kabel|handy|laptop|kamera|kopfhörer|adapter|powerbank|tablet|akku|kindle|lampe/,/flasche|buch|kissen|rucksack|tasche|schirm|snack|sonnenbrille|schlafsack|spiel|strandtuch/];
+// Alphabetisch nach deutschen Regeln (Ä wie A, Groß- und Kleinschreibung egal)
+const coll=new Intl.Collator('de',{numeric:true}),abc=(a,b)=>coll.compare(a.text,b.text)||(a.id<b.id?-1:1);
 const norm=t=>t.toLowerCase().replace(/[\s-]+/g,' ').trim(),same=(a,b)=>norm(a)===norm(b);
 const guess=t=>{const s=t.toLowerCase();const k=tpl.find(x=>same(x.text,t));if(k)return k.cat;const i=HINT.findIndex(r=>r.test(s));return CATS[i<0?5:i]};
 const PEN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
@@ -99,7 +101,7 @@ const has=(w,t)=>items.find(x=>x.who===w&&t.ids.includes(x.tid))||inCase(w,t.tex
 const tplOf=(k,hid)=>{const tp=hid?tpl:tpl.filter(t=>!t.hid);if(K.includes(k))return tp.filter(t=>t.who===k);const m=new Map();for(const w of P)for(const t of tp)if(t.who===w){const n=norm(t.text),e=m.get(n);if(e){e.ids.push(t.id);e.of.push(w)}else m.set(n,{...t,ids:[t.id],of:[w]})}return[...m.values()]};
 // Vorschläge und „neu hinzufügen“ für ein Suchfeld: k ist all oder p1
 function drawSug(k){const who=k==='all'?P:[k],i=$('in-'+k),q=k==='all'&&view!=='all'?'':query(k),lack=t=>who.filter(w=>(k!=='all'||t.of.includes(w))&&!has(w,t)),own=tplOf(k);
-  const show=q||(openK===k&&(k!=='all'||view==='all')),l=show?own.filter(t=>(!q||hit(t.text,q))&&lack(t).length).sort((a,b)=>q?!norm(a.text).startsWith(q)-!norm(b.text).startsWith(q):CATS.indexOf(a.cat)-CATS.indexOf(b.cat)):[];
+  const show=q||(openK===k&&(k!=='all'||view==='all')),l=show?own.filter(t=>(!q||hit(t.text,q))&&lack(t).length).sort((a,b)=>q?!norm(a.text).startsWith(q)-!norm(b.text).startsWith(q)||abc(a,b):CATS.indexOf(a.cat)-CATS.indexOf(b.cat)||abc(a,b)):[];
   const box=$('sug-'+k),ul=box.lastChild,top=ul.scrollTop,full=show&&!q&&tplReady&&own.length>0&&!l.length;
   box.hidden=!l.length&&!full;box.querySelector('h3').textContent=full?'Alles aus der Vorlage ist schon eingepackt':k==='flug'?'Vorlage Flugzeug':'Vorlage Sommerurlaub';box.querySelector('.shut').hidden=!!q;
   let cat='';
@@ -251,12 +253,12 @@ async function start(s){
   if(!db){clearTimeout(slow);note('Die Listen lassen sich hier nicht laden. Lade die Seite neu.');return}
   const dead=()=>{clearTimeout(slow);ready=false;note('Die Verbindung ist abgebrochen. Lade die Seite neu, um weiterzupacken.')};
   db.collection('items').onSnapshot(q=>{
-    items=q.docs.map(d=>{const x=d.data()||{};return{id:d.id,who:x.who,text:String(x.text??''),qty:Math.max(1,+x.qty||1),cat:CATS.includes(x.cat)?x.cat:'Sonstiges',done:!!x.done,at:+x.at||0,tid:x.tid}}).filter(x=>K.includes(x.who)).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1));
+    items=q.docs.map(d=>{const x=d.data()||{};return{id:d.id,who:x.who,text:String(x.text??''),qty:Math.max(1,+x.qty||1),cat:CATS.includes(x.cat)?x.cat:'Sonstiges',done:!!x.done,at:+x.at||0,tid:x.tid}}).filter(x=>K.includes(x.who)).sort(abc);
     if(!q.metadata.fromCache){ready=true;clearTimeout(slow);note('')}
     draw();drawTpl();if(back&&ready){const b=back;back=null;openEdit(b.id,b)}
   },dead);
   db.collection('tpl').onSnapshot(q=>{
-    tpl=q.docs.map(d=>{const x=d.data()||{},who=K.includes(x.who)?x.who:'p1';return{id:d.id,who,ids:[d.id],of:[who],text:String(x.text??''),qty:Math.max(1,+x.qty||1),cat:CATS.includes(x.cat)?x.cat:'Sonstiges',at:+x.at||0,hid:!!x.hid}}).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1));
+    tpl=q.docs.map(d=>{const x=d.data()||{},who=K.includes(x.who)?x.who:'p1';return{id:d.id,who,ids:[d.id],of:[who],text:String(x.text??''),qty:Math.max(1,+x.qty||1),cat:CATS.includes(x.cat)?x.cat:'Sonstiges',at:+x.at||0,hid:!!x.hid}}).sort(abc);
     if(!q.metadata.fromCache)tplReady=true;['all',...K].forEach(k=>{if(openK!==k&&document.activeElement!==$('in-'+k))lock(k)});drawTpl();draw()},()=>{tplReady=false;drawTpl()});
   db.doc('meta/names').onSnapshot(d=>setNames(d.exists?d.data():null),()=>{});
   db.doc('meta/trip').onSnapshot(d=>{const n=d.exists?String(d.data().name??''):'';if(document.activeElement!==$('trip')){$('trip').value=n;tripSaved=n}},()=>{});
