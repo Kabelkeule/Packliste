@@ -105,6 +105,8 @@ const pack=(w,t,qty,k=0)=>{const d=inTpl(t.text,w)||t;return put({who:w,text:d.t
 function drawNew(k){const m=parse($('in-'+k).value.trim()),q=k==='all'&&view!=='all'?'':query(k),b=$('new-'+k);
   b.hidden=!q||(k==='all'?P:[k]).every(w=>inCase(w,m.text))||(k==='all'?P.every(w=>inTpl(m.text,w)):!!inTpl(m.text,k));b.textContent='+ „'+(m.qty>1?m.qty+'× ':'')+m.text+'“ '+(k==='all'?'für beide ':'')+'neu hinzufügen'}
 function draw(){
+  // Platz nach unten, damit jedes Suchfeld ganz nach oben rutschen kann und nicht hinter der Tastatur liegt
+  document.querySelector('main').style.paddingBottom=openK&&innerWidth<680?'100vh':'';
   const sug={};['all',...K].forEach(k=>sug[k]=drawSug(k));['all',...K].forEach(drawNew);for(const w of K)$('b-tpl-'+w).hidden=!!query(w)||!$('sug-'+w).hidden;
   const ids=new Set(items.map(x=>x.id));for(const k of rows.keys())if(!ids.has(k))rows.delete(k);
   $('cases').classList.toggle('two',view==='all');$('addAll').hidden=view!=='all';
