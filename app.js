@@ -53,6 +53,8 @@ const coll=new Intl.Collator('de',{numeric:true}),abc=(a,b)=>coll.compare(a.text
 const norm=t=>t.toLowerCase().replace(/[\s-]+/g,' ').trim(),same=(a,b)=>norm(a)===norm(b);
 const guess=t=>{const s=t.toLowerCase();const k=tpl.find(x=>same(x.text,t));if(k)return k.cat;const i=HINT.findIndex(r=>r.test(s));return CATS[i<0?5:i]};
 const PEN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
+const ico=d=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+const EYE=ico('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/><path d="M4 20L20 4"/>'),BIN=ico('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>');
 
 let tHid;
 {const el=(t,id,txt,c)=>{const e=document.createElement(t);if(id)e.id=id;e.textContent=txt||'';e.className=c||'';if(t==='button')e.type='button';return e};
@@ -87,10 +89,12 @@ function row(x){
     const id=x.id;
     li.querySelector('input').id='x-'+id;
     li.querySelector('input').onchange=e=>{const v=e.target.checked;if(!can()){e.target.checked=!v;return}write(path(id),d=>d.update({done:v})).catch(er=>{fail(er);draw()})};
-    li.querySelector('button').onclick=()=>openEdit(id);rows.set(id,li)}
+    li.querySelector('button').onclick=()=>openEdit(id);
+    for(const[c,svg,f]of[['off',EYE,hideItem],['bin',BIN,x=>remove([x],'„'+x.text+'“ aus dem Koffer gelöscht.')]]){const b=document.createElement('button');b.type='button';b.className=c;b.innerHTML=svg;b.onclick=()=>{const x=items.find(y=>y.id===id);if(x&&can())f(x)};li.append(b)}
+    li.querySelectorAll('button').forEach(b=>b.style.width='38px');li.lastChild.style.marginRight='-8px';li.querySelector('.t').style.hyphens='auto';rows.set(id,li)}
   li.classList.toggle('done',x.done);li.querySelector('input').checked=x.done;
   li.querySelector('b').textContent=x.qty>1?x.qty+'× ':'';li.querySelector('.t span').textContent=x.text;
-  li.querySelector('button').setAttribute('aria-label',x.text+' bearbeiten');return li}
+  li.querySelector('button').setAttribute('aria-label',x.text+' bearbeiten');li.querySelector('.off').setAttribute('aria-label',x.text+' für diese Reise ausblenden');li.querySelector('.bin').setAttribute('aria-label',x.text+' aus dem Koffer löschen');return li}
 function place(parent,kids){kids.forEach((k,i)=>{if(parent.children[i]!==k)parent.insertBefore(k,parent.children[i]||null)});while(parent.children.length>kids.length)parent.lastElementChild.remove()}
 const groups={};
 const query=w=>{const s=$('in-'+w).value.trim();return/^\d*\s*[x×]?$/i.test(s)?'':norm(parse(s).text)};
@@ -206,6 +210,9 @@ function drawTpl(){const own=tplOf(tplWho);$('h-tpl').textContent=tplWho==='flug
   if(hideMode)$('t-info').textContent='Tippe auf alles, was diesmal nicht mitkommt.';$('t-all').hidden=n===all||hideMode;$('t-all').textContent=n?'Restliche '+(all-n)+' einpacken':'Alle '+all+' einpacken'}
 // Ausblenden gilt nur für diese Reise: Die Sache bleibt in der Vorlage (hid) und kommt beim Leeren der Koffer zurück
 const hide=(ids,v)=>many(ids.map(i=>['tpl/'+i,d=>d.update({hid:v})]));
+// Aus dem Koffer ausblenden: raus aus dem Koffer und bis zur nächsten Reise auch aus den Vorschlägen
+const hideItem=x=>{const d=tpl.find(t=>t.who===x.who&&t.id===x.tid)||inTpl(x.text,x.who),t='tpl/'+(d?d.id:db.collection('tpl').doc().id);
+  many([[t,q=>d?q.update({hid:true}):q.set({text:x.text,qty:x.qty,cat:x.cat,who:x.who,at:Date.now(),hid:true})],[path(x.id),q=>q.delete()]]).then(ok=>ok&&toast('„'+x.text+'“ ist für diese Reise ausgeblendet.',()=>many([[t,q=>d?q.update({hid:d.hid}):q.delete()],put(x)])))};
 $('t-mode').onclick=()=>{hideMode=!hideMode;drawTpl()};
 tHid.lastChild.onclick=()=>{if(can())hide(tplOf(tplWho,true).filter(t=>t.hid).map(t=>t.id),false)};
 $('learn').onclick=()=>{const x=items.find(y=>y.id===editId);if(!x||!can())return;$('d-edit').close();const l=learn(x.who,x);many([...l.jobs,[path(x.id),d=>d.update({tid:l.id})]]).then(ok=>ok&&toast('„'+x.text+'“ steht jetzt in der Vorlage.'))};
