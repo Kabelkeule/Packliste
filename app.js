@@ -45,14 +45,16 @@ G('g-form').onsubmit=async e=>{e.preventDefault();const b=G('g-go');b.disabled=t
 
 // Die Packliste
 {
-const $=i=>document.getElementById(i),P=['p1','p2'],K=[...P,'flug'],DEF={p1:'Name 1',p2:'Name 2',flug:'Flugzeug'},N={...DEF}; // P: Personen, K: alle Koffer, auch selbst angelegte
+const $=i=>document.getElementById(i),P=['p1','p2'],K=[...P,'flug'],DEF={p1:'Name 1',p2:'Name 2',flug:'Flugzeug'},N={...DEF},PERS=[...P]; // P: Personen, K: alle vorhandenen Koffer
 const bei=w=>P.includes(w)?'bei '+N[w]:'im Koffer „'+N[w]+'“',tplName=w=>P.includes(w)?'Vorlage Sommerurlaub':'Vorlage '+N[w];
-const REST='Sonstiges',BASE=['Dokumente & Geld','Kleidung','Bad & Gesundheit','Technik','Unterwegs'],CATS=[...BASE,REST]; // CATS: mit eigenen Kategorien vor „Sonstiges“
+const BASE=['Dokumente & Geld','Kleidung','Bad & Gesundheit','Technik','Unterwegs','Sonstiges'];
+// catList: alle Kategorien in ihrer Reihenfolge, CATS: nur die Namen, REST: Auffangkategorie, baseName: heutiger Name der eingebauten (null: gelöscht)
+let catList=BASE.map((name,i)=>({id:'base'+i,name,at:i})),baseName=[...BASE],REST='Sonstiges';const CATS=[...BASE];
 const HINT=[/pass|ausweis|visum|ticket|geld|karte|führerschein|buchung|versicherung/,/shirt|hose|jacke|pull|sock|schuh|kleid|rock|jeans|mütze|schal|bikini|bade(hose|anzug|sachen)|unterwäsche|bh\b|slip|boxer|hemd|bluse|gürtel|mantel|schlafanzug|pyjama|sandale|flipflop|outfit|hut\b|hoodie/,/zahn|creme|deo|shampoo|dusch|seife|medi|tablette|pflaster|rasier|make|parfum|bürste|kamm|föhn|tampon|binde|kontaktlinse|handtuch|kosmetik|balsam/,/lade|kabel|handy|laptop|kamera|kopfhörer|adapter|powerbank|tablet|akku|kindle|lampe/,/flasche|buch|kissen|rucksack|tasche|schirm|snack|sonnenbrille|schlafsack|spiel|strandtuch/];
 // Alphabetisch nach deutschen Regeln (Ä wie A, Groß- und Kleinschreibung egal)
 const coll=new Intl.Collator('de',{numeric:true}),abc=(a,b)=>coll.compare(a.text,b.text)||(a.id<b.id?-1:1);
 const norm=t=>t.toLowerCase().replace(/[\s-]+/g,' ').trim(),same=(a,b)=>norm(a)===norm(b);
-const guess=t=>{const s=t.toLowerCase();const k=tpl.find(x=>same(x.text,t));if(k)return k.cat;const i=HINT.findIndex(r=>r.test(s));return BASE[i]??REST};
+const guess=t=>{const s=t.toLowerCase();const k=tpl.find(x=>same(x.text,t));if(k)return k.cat;const i=HINT.findIndex(r=>r.test(s));return baseName[i]??REST};
 const PEN='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg>';
 const ico=d=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
 const EYE=ico('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/><path d="M4 20L20 4"/>'),BIN=ico('<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>');
@@ -63,6 +65,7 @@ for(const i of['b-names','addAll','allBox'])$(i)?.remove(); // Reste älterer Fa
 {const st=document.createElement('style');st.textContent=`.seg{flex-wrap:wrap;max-width:none}
 #d-man h3{margin-top:22px}#d-man li{min-height:48px}#d-man li .t{flex:1;padding:6px 0}#d-man li small{color:var(--soft);font-size:14px;margin-left:8px}
 #d-man .dot{flex:none;width:16px;height:16px;border-radius:5px;margin-right:12px}#d-man .add{margin-top:10px}#d-man .add .key{width:48px;padding:0;font-size:26px;line-height:1}
+dialog:focus-visible{outline:none}#ask-t p{margin:0 0 12px}#ask-y{background:#b3213f;color:#fff}
 .mtop{display:flex;justify-content:space-between;align-items:center;gap:12px}.mtop h2{margin:0}
 #m-err,#r-err{margin:10px 0;font-weight:600;color:light-dark(#b01030,#ff93a8)}`;document.head.append(st);
   $('e-cat').closest('.pair').insertAdjacentHTML('afterend','<label id="l-ncat" hidden>Name der neuen Kategorie<input id="e-ncat" maxlength="30" autocomplete="off"></label>');
@@ -72,7 +75,7 @@ for(const i of['b-names','addAll','allBox'])$(i)?.remove(); // Reste älterer Fa
 <h3>Koffer</h3><ul id="m-cases"></ul><form class="add" id="m-fcase"><input id="m-case" aria-label="Neuer Koffer" placeholder="Neuer Koffer" maxlength="20" autocomplete="off" enterkeyhint="done"><button class="key" aria-label="Koffer hinzufügen">+</button></form>
 <h3>Kategorien</h3><ul id="m-cats"></ul><form class="add" id="m-fcat"><input id="m-cat" aria-label="Neue Kategorie" placeholder="Neue Kategorie" maxlength="30" autocomplete="off" enterkeyhint="done"><button class="key" aria-label="Kategorie hinzufügen">+</button></form></dialog>
 <dialog id="d-ren" aria-labelledby="h-ren"><form id="f-ren"><h2 id="h-ren"></h2><label>Name<input id="r-name" required autocomplete="off"></label><p id="r-err" role="alert" hidden></p><div class="acts"><button class="key">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
-<dialog id="d-ask" aria-labelledby="h-ask"><h2 id="h-ask"></h2><p id="ask-t"></p><div class="acts"><button type="button" class="key" id="ask-y">Löschen</button><button type="button" data-close>Abbrechen</button></div></dialog>`)}
+<dialog id="d-ask" aria-labelledby="h-ask"><h2 id="h-ask"></h2><div id="ask-t"></div><label id="ask-l" hidden>Sachen verschieben nach<select id="ask-s"></select></label><div class="acts"><button type="button" class="key" id="ask-y"></button><button type="button" class="out" data-close autofocus>Abbrechen</button></div></dialog>`)}
 let tHid;
 {const el=(t,id,txt,c)=>{const e=document.createElement(t);if(id)e.id=id;e.textContent=txt||'';e.className=c||'';if(t==='button')e.type='button';return e};
   const m=el('button','t-mode','','out');m.style.cssText='width:100%;margin-top:10px';$('t-all').after(m);
@@ -175,7 +178,7 @@ const err=m=>{$('e-err').textContent=m||'';$('e-err').hidden=!m};
 // Neuer Eintrag: gleiches Fenster wie beim Bearbeiten, gespeichert wird erst mit „Speichern“
 function openNew(w,p,input){editNew={w,input};editId=null;editTpl=null;err();$('h-edit').textContent=w==='tpl'?'Neu in der Vorlage':'Neu hinzufügen';$('e-text').value=p.text;$('e-qty').value=p.qty;$('e-cat').value=guess(p.text);catField();
   $('l-who').hidden=w==='tpl';$('copy').hidden=$('del').hidden=$('hide').hidden=$('learn').hidden=true;$('e-all')?.remove();
-  if(P.includes(w)){const o=document.createElement('option');o.id='e-all';o.value='all';o.textContent=P.map(q=>N[q]).join(' und ');$('e-who').prepend(o)}
+  if(P.includes(w)&&P.length>1){const o=document.createElement('option');o.id='e-all';o.value='all';o.textContent=P.map(q=>N[q]).join(' und ');$('e-who').prepend(o)}
   if(w!=='tpl')$('e-who').value=w;
   if(touch.matches)document.activeElement?.blur();$('d-edit').showModal();if(touch.matches)document.activeElement?.blur()}
 // Neues kommt immer auch in die Vorlage des Koffers, damit es bei der nächsten Reise wieder da ist
@@ -205,12 +208,21 @@ $('f-edit').onsubmit=e=>{e.preventDefault();const f=form(),id=editId;if(!f.text|
   if((!same(x.text,f.text)||x.who!==f.who)&&inCase(f.who,f.text,id))return err('„'+f.text+'“ steht schon '+bei(f.who)+'.');
   $('d-edit').close();write(path(id),d=>d.update(f)).catch(fail)};
 const copyTo=o=>{const x=items.find(y=>y.id===editId);if(!x||!can())return;const f=form();if(!f.text||!catOk(f))return;if(inCase(o,f.text))return err('„'+f.text+'“ steht schon '+bei(o)+'.');$('d-edit').close();many([put({...f,who:o,done:false,at:Date.now()})]).then(ok=>ok&&toast('Liegt jetzt auch '+bei(o)+'.'))};
+// Vor jedem Löschen: ein Fenster, das genau sagt, was passiert. Erst der rote Knopf löscht. moveTo: Auswahl „verschieben nach“
+function ask(title,lines,btn,fn,moveTo){$('h-ask').textContent=title;$('ask-t').replaceChildren(...lines.filter(Boolean).map(l=>{const e=document.createElement('p');e.textContent=l;return e}));
+  $('ask-l').hidden=!moveTo;$('ask-s').replaceChildren(...(moveTo||[]).map(c=>{const o=document.createElement('option');o.textContent=o.value=c;return o}));
+  $('ask-y').textContent=btn;$('ask-y').onclick=()=>{const to=$('ask-s').value;$('d-ask').close();if(can())fn(to)};$('d-ask').showModal()}
+const things=n=>n===1?'1 Sache':n+' Sachen',tplOwner=w=>P.includes(w)?'aus der Vorlage von '+N[w]:'aus der Vorlage „'+N[w]+'“';
 const del=p=>[p,d=>d.delete()],putTpl=y=>['tpl/'+y.id,d=>d.set({text:y.text,qty:y.qty,cat:y.raw,who:y.who,at:y.at,hid:y.hid})];
 // Mülleimer: ganz weg, aus dem Koffer und aus der Vorlage dieses Koffers. Für „nur diesmal nicht“ gibt es hideItem
-const binItem=x=>{const l=tpl.filter(t=>t.who===x.who&&(t.id===x.tid||same(t.text,x.text)));many([del(path(x.id)),...l.map(t=>del('tpl/'+t.id))]).then(ok=>ok&&toast('„'+x.text+'“ gelöscht'+(l.length?', auch aus der Vorlage.':'.'),()=>many([put(x),...l.map(putTpl)])))};
-$('del').onclick=()=>{if(!can())return;const id=editId;
-  if(editTpl){const l=tpl.filter(y=>editTpl.ids.includes(y.id));$('d-edit').close();if(l.length)many(l.map(y=>['tpl/'+y.id,d=>d.delete()])).then(ok=>ok&&toast('„'+l[0].text+'“ aus der Vorlage gelöscht.',()=>many(l.map(putTpl))));return}
-  const x=items.find(y=>y.id===id);$('d-edit').close();if(x)binItem(x)};
+const binItem=x=>{const l=tpl.filter(t=>t.who===x.who&&(t.id===x.tid||same(t.text,x.text))),also=K.filter(w=>w!==x.who&&(inCase(w,x.text)||inTpl(x.text,w)));
+  ask('„'+x.text+'“ löschen?',['Wird aus dem Koffer „'+N[x.who]+'“ gelöscht'+(l.length?' und '+tplOwner(x.who)+'. Die App schlägt es dort auch bei der nächsten Reise nicht mehr vor.':'.'),also.length&&'Bei '+also.map(w=>N[w]).join(' und ')+' bleibt es stehen.',l.length&&'Kommt es nur diesmal nicht mit? Dann brich ab und nimm das durchgestrichene Auge.'],'Löschen',()=>{
+    if($('d-edit').open)$('d-edit').close();many([del(path(x.id)),...l.map(t=>del('tpl/'+t.id))]).then(ok=>ok&&toast('„'+x.text+'“ gelöscht.',()=>many([put(x),...l.map(putTpl)])))})};
+$('del').onclick=()=>{if(!can())return;
+  if(!editTpl){const x=items.find(y=>y.id===editId);return x?binItem(x):$('d-edit').close()}
+  const t=editTpl,l=tpl.filter(y=>t.ids.includes(y.id));if(!l.length)return $('d-edit').close();
+  ask('„'+t.text+'“ löschen?',['Wird '+tplOwner(t.who)+' gelöscht. Die App schlägt es dort nicht mehr vor, auch nicht bei der nächsten Reise.',has(t.who,t)&&'Im Koffer liegt es schon. Dort bleibt es, bis du es selbst löschst.'],'Löschen',()=>{
+    $('d-edit').close();many(l.map(y=>del('tpl/'+y.id))).then(ok=>ok&&toast('„'+t.text+'“ aus der Vorlage gelöscht.',()=>many(l.map(putTpl))))})};
 $('d-edit').onclose=()=>{editId=null;editNew=null;snap()};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
@@ -218,7 +230,8 @@ const find=t=>has(tplWho,t);
 const trows=new Map(),tgroups={};
 function trow(t){let li=trows.get(t.id);
   if(!li){const id=t.id;li=document.createElement('li');li.innerHTML='<button type="button" class="pack"><span></span><em></em></button><button type="button">'+PEN+'</button>';
-    li.firstChild.onclick=()=>{const x=tpl.find(y=>y.id===id);if(!x||!can())return;if(x.hid||hideMode)return void hide([id],!x.hid);const f=find(x);many([f?[path(f.id),d=>d.delete()]:pack(tplWho,x,x.qty)])};
+    li.firstChild.onclick=()=>{const x=tpl.find(y=>y.id===id);if(!x||!can())return;if(x.hid||hideMode)return void hide([id],!x.hid);const f=find(x);if(!f)return void many([pack(tplWho,x,x.qty)]);
+      ask('„'+f.text+'“ herausnehmen?',['Wird aus dem Koffer „'+N[tplWho]+'“ genommen'+(f.done?', samt Haken':'')+'.','In der Vorlage bleibt es stehen, du kannst es jederzeit wieder einpacken.'],'Herausnehmen',()=>many([del(path(f.id))]).then(ok=>ok&&toast('„'+f.text+'“ herausgenommen.',()=>many([put(f)]))))};
     li.lastChild.onclick=()=>openEdit(id,null,tpl.find(y=>y.id===id));trows.set(id,li)}
   const on=!!find(t)&&!hideMode&&!t.hid;li.firstChild.setAttribute('aria-pressed',on);li.querySelector('span').textContent=(t.qty>1?t.qty+'× ':'')+t.text;li.querySelector('em').textContent=t.hid?'Einblenden':hideMode?'Ausblenden':on?'Im Koffer':'Einpacken';li.querySelector('span').style.opacity=t.hid?.65:1;li.lastChild.setAttribute('aria-label',t.text+' in der Vorlage bearbeiten');return li}
 function drawTpl(){const own=tplOf(tplWho);$('h-tpl').textContent=P.includes(tplWho)?'Sommerurlaub '+N[tplWho]:tplName(tplWho);$('d-tpl').style.setProperty('--c','var(--'+tplWho+')');const ids=new Set(tpl.map(t=>t.id));for(const k of trows.keys())if(!ids.has(k))trows.delete(k);
@@ -244,7 +257,8 @@ K.forEach(wireTpl);
 $('b-reset').onclick=()=>{if(!can())return;const l=items.filter(x=>x.done&&seen().includes(x.who));if(!l.length)return toast('Es ist nichts abgehakt.');
   const to=v=>many(l.map(x=>[path(x.id),d=>d.update({done:v})]));to(false).then(ok=>ok&&toast('Haken entfernt für '+whose()+'.',()=>to(true)))};
 $('b-clear').onclick=()=>{if(!can())return;const l=items.filter(x=>seen().includes(x.who)),h=tpl.filter(t=>t.hid&&seen().includes(t.who)).map(t=>t.id);if(!l.length&&!h.length)return toast('Hier ist schon alles leer.');
-  many([...l.map(x=>[path(x.id),d=>d.delete()]),...h.map(i=>['tpl/'+i,d=>d.update({hid:false})])]).then(ok=>ok&&toast((l.length?l.length+(l.length===1?' Eintrag':' Einträge')+' gelöscht.':'')+(h.length?' Ausgeblendetes ist wieder da.':''),()=>many([...l.map(put),...h.map(i=>['tpl/'+i,d=>d.update({hid:true})])])))};
+  ask(view==='all'?'Alle Koffer leeren?':'Koffer „'+N[view]+'“ leeren?',[l.length&&things(l.length)+(l.length===1?' wird':' werden')+' herausgenommen, samt Haken'+(view==='all'?', aus '+K.map(w=>N[w]).join(', ')+'.':'.'),'Die Vorlagen bleiben erhalten.',h.length&&things(h.length)+(h.length===1?', die für diese Reise ausgeblendet war, ist':', die für diese Reise ausgeblendet waren, sind')+' danach wieder in der Vorlage sichtbar.'],'Leeren',()=>
+    many([...l.map(x=>del(path(x.id))),...h.map(i=>['tpl/'+i,d=>d.update({hid:false})])]).then(ok=>ok&&toast('Geleert.',()=>many([...l.map(put),...h.map(i=>['tpl/'+i,d=>d.update({hid:true})])]))))};
 $('undo').onclick=()=>{const f=undoFn;$('toast').hidden=true;undoFn=null;f&&f()};
 const wireTab=b=>b.onclick=()=>{setView(b.dataset.v);snap()};
 document.querySelectorAll('[data-v]').forEach(wireTab);
@@ -273,24 +287,34 @@ K.forEach(wireField);
 
 // ---- Eigene Koffer (Sammlung cases) und Kategorien (Sammlung cats) ----
 const COLORS=['#7a3e9d','#a34a00','#2f6b3a','#8a5a00','#5a5f66','#a0305f'],baseK=[...K];
-let ownCases=[],ownCats=[],want=null;
+let nameDoc={},gone=[]; // meta/names: Namen der eingebauten Koffer und welche davon gelöscht sind
+let ownCases=[],want=null;
 function mount(c){const w=c.id,t=document.createElement('template');t.innerHTML=flugHtml.replaceAll('flug',w);$('cases').append(t.content);
   const tab=document.createElement('button');tab.id='v-'+w;tab.dataset.v=w;document.querySelector('.seg').append(tab);
   const o=document.createElement('option');o.value=w;$('e-who').append(o);
   $('b-tpl-'+w).style.cssText='width:100%;margin-top:10px;border-color:var(--line)';
   K.push(w);wireAdd($('in-'+w).form);wireTpl(w);wireTab(tab);wireField(w)}
-function unmount(w){if(openK===w)openK=null;if(tplWho===w){$('d-tpl').close();tplWho=K[0]}$('c-'+w).remove();$('v-'+w).remove();$('e-who').querySelector('[value="'+w+'"]').remove();K.splice(K.indexOf(w),1);if(view===w)setView('all')}
-function setCases(l){ownCases=l;for(const w of K.filter(w=>!baseK.includes(w)&&!l.some(c=>c.id===w)))unmount(w);
-  for(const c of l){if(!K.includes(c.id))mount(c);N[c.id]=c.name;document.documentElement.style.setProperty('--'+c.id,c.color)}
-  K.splice(0,K.length,...baseK,...l.map(c=>c.id));
-  for(const w of K){$('cases').append($('c-'+w));$('v-all').parentElement.append($('v-'+w))}
+function unmount(w){if(openK===w)openK=null;if(tplWho===w)$('d-tpl').close();$('c-'+w).remove();$('v-'+w).remove();$('e-who').querySelector('[value="'+w+'"]').remove();K.splice(K.indexOf(w),1);if(tplWho===w)tplWho=K[0];if(view===w)setView('all')}
+function setCases(l){ownCases=l;syncCases()}
+function setNames(n){nameDoc=n||{};gone=baseK.filter(w=>nameDoc.gone?.includes?.(w));syncCases()}
+function syncCases(){let ids=[...baseK.filter(w=>!gone.includes(w)),...ownCases.map(c=>c.id)];if(!ids.length)ids=[baseK[0]];
+  for(const w of ids)if(!K.includes(w))mount({id:w});
+  for(const w of K.filter(w=>!ids.includes(w)))unmount(w);
+  for(const w of baseK)N[w]=String(nameDoc[w]??'').trim().slice(0,20)||DEF[w];
+  for(const c of ownCases){N[c.id]=c.name;document.documentElement.style.setProperty('--'+c.id,c.color)}
+  if(ids.some((w,i)=>K[i]!==w)||K.length!==$('cases').children.length||[...$('cases').children].some((e,i)=>e.id!=='c-'+ids[i])){K.splice(0,K.length,...ids);for(const w of K){$('cases').append($('c-'+w));$('v-all').parentElement.append($('v-'+w))}}
+  P.splice(0,P.length,...PERS.filter(w=>K.includes(w)));
   if(want&&K.includes(want)){view=want;want=null}
   labels()}
-function setNames(n){for(const w of baseK)N[w]=String(n?.[w]??'').trim().slice(0,20)||DEF[w];labels()}
 function labels(){for(const w of K){const v=N[w],f=$('in-'+w).form;$('v-'+w).textContent=v;$('c-'+w).querySelector('h2').textContent=v;$('c-'+w).setAttribute('aria-label','Packliste '+v);$('in-'+w).setAttribute('aria-label',v+': suchen oder hinzufügen');f.lastElementChild.setAttribute('aria-label',v+': hinzufügen');$('e-who').querySelector('[value="'+w+'"]').textContent=v;$('b-tpl-'+w).textContent=tplName(w);if(openK!==w&&document.activeElement!==$('in-'+w))lock(w)}
-  document.querySelector('h1').textContent='Packliste von '+P.map(w=>N[w]).join(' und ');draw();drawTpl();drawMan()}
+  document.querySelector('h1').textContent=P.length?'Packliste von '+P.map(w=>N[w]).join(' und '):'Packliste';draw();drawTpl();drawMan()}
 const fit=x=>{x.cat=CATS.includes(x.raw)?x.raw:REST;return x};
-function setCats(l){ownCats=l;CATS.splice(0,CATS.length,...BASE,...l.map(c=>c.name).filter((n,i,a)=>!BASE.includes(n)&&n!==REST&&a.indexOf(n)===i),REST);items.forEach(fit);tpl.forEach(fit);fillCats();draw();drawTpl();drawMan()}
+function setCats(l){const on=BASE.map((n,i)=>{const o=l.find(c=>c.id==='base'+i);return o?.gone?null:{id:'base'+i,name:o?.name||n,at:i}}),last=on.pop(),seenN=new Set();
+  baseName=[...on,last].map(c=>c&&c.name);
+  catList=[...on,...l.filter(c=>!/^base\d$/.test(c.id)),last].filter(c=>c&&!seenN.has(norm(c.name))&&seenN.add(norm(c.name)));
+  if(!catList.length)catList=[{id:'base5',name:BASE[5],at:5}];
+  CATS.splice(0,CATS.length,...catList.map(c=>c.name));REST=last?last.name:CATS.at(-1);
+  items.forEach(fit);tpl.forEach(fit);fillCats();draw();drawTpl();drawMan()}
 // Auswahlfeld im Bearbeiten-Fenster, mit „Neue Kategorie …“ am Ende
 function fillCats(){const s=$('e-cat'),v=s.value;s.replaceChildren(...[...CATS,'+'].map(c=>{const o=document.createElement('option');o.value=c;o.textContent=c==='+'?'Neue Kategorie …':c;return o}));if(v)s.value=v==='+'||CATS.includes(v)?v:REST}
 const catField=()=>{$('l-ncat').hidden=$('e-cat').value!=='+'};
@@ -301,8 +325,8 @@ const mErr=m=>{$('m-err').textContent=m||'';$('m-err').hidden=!m};
 function drawMan(){const line=(name,info,color,edit,bin)=>{const li=document.createElement('li'),t=document.createElement('span');if(color){const d=document.createElement('span');d.className='dot';d.style.background=color;li.append(d)}
     t.className='t';t.textContent=name;if(info){const m=document.createElement('small');m.textContent=info;t.append(m)}li.append(t);
     for(const[svg,f,l]of[[PEN,edit,' umbenennen'],[BIN,bin,' löschen']])if(f){const b=document.createElement('button');b.type='button';b.innerHTML=svg;b.setAttribute('aria-label',name+l);b.onclick=f;li.append(b)}return li};
-  $('m-cases').replaceChildren(...K.map(w=>{const n=items.filter(x=>x.who===w).length;return line(N[w],n?n+(n===1?' Sache':' Sachen'):'leer','var(--'+w+')',()=>renCase(w),baseK.includes(w)?null:()=>delCase(w))}));
-  $('m-cats').replaceChildren(...CATS.map(c=>{const o=ownCats.find(x=>x.name===c);return line(c,'','',o&&(()=>renCat(o)),o&&(()=>delCat(o)))}))}
+  $('m-cases').replaceChildren(...K.map(w=>{const n=items.filter(x=>x.who===w).length;return line(N[w],n?things(n):'leer','var(--'+w+')',()=>renCase(w),()=>delCase(w))}));
+  $('m-cats').replaceChildren(...catList.map(c=>{const n=items.filter(x=>x.cat===c.name&&K.includes(x.who)).length;return line(c.name,n?things(n):'leer','',()=>renCat(c),()=>delCat(c))}))}
 $('b-man').onclick=()=>{if(!can())return;mErr();drawMan();$('d-man').showModal();if(touch.matches)document.activeElement?.blur();$('d-man').scrollTop=0};
 $('m-fcase').onsubmit=e=>{e.preventDefault();const n=$('m-case').value.trim();if(!n||!can())return;if(K.some(w=>same(N[w],n)))return mErr('Einen Koffer „'+n+'“ gibt es schon.');mErr();$('m-case').value='';
   const used=ownCases.map(c=>c.color),color=COLORS.find(c=>!used.includes(c))||COLORS[ownCases.length%COLORS.length];
@@ -311,15 +335,22 @@ $('m-fcat').onsubmit=e=>{e.preventDefault();const n=$('m-cat').value.trim();if(!
 let renFn=null;
 const rename=(title,val,max,fn)=>{$('h-ren').textContent=title;$('r-name').maxLength=max;$('r-name').value=val;$('r-err').hidden=true;renFn=fn;$('d-ren').showModal()};
 $('f-ren').onsubmit=e=>{e.preventDefault();const n=$('r-name').value.trim();if(!n||!can())return;const m=renFn(n);$('r-err').textContent=m||'';$('r-err').hidden=!m;if(!m)$('d-ren').close()};
+const namesJob=(n,g)=>{const all={...Object.fromEntries(baseK.map(k=>[k,N[k]])),...n,gone:g};return['meta/names',d=>d.set(all)]};
 const renCase=w=>rename('Koffer umbenennen',N[w],20,n=>{if(K.some(k=>k!==w&&same(N[k],n)))return 'Einen Koffer „'+n+'“ gibt es schon.';
-  if(baseK.includes(w)){const all=Object.fromEntries(baseK.map(k=>[k,k===w?n:N[k]]));write('meta/names',d=>d.set(all)).catch(fail)}else write('cases/'+w,d=>d.update({name:n})).catch(fail)});
+  if(baseK.includes(w))many([namesJob({[w]:n},gone)]);else write('cases/'+w,d=>d.update({name:n})).catch(fail)});
+const putCat=(c,off)=>['cats/'+c.id,d=>d.set({name:c.name,at:c.at,...(off?{gone:true}:{})})];
+const moveCat=(l,to)=>l.map(([p,x])=>[p,d=>d.update({cat:to??x.raw})]),inCat=c=>[...items.filter(x=>x.cat===c.name).map(x=>[path(x.id),x]),...tpl.filter(x=>x.cat===c.name).map(x=>['tpl/'+x.id,x])];
 const renCat=c=>rename('Kategorie umbenennen',c.name,30,n=>{if(n==='+'||CATS.some(k=>k!==c.name&&same(k,n)))return 'Die Kategorie „'+n+'“ gibt es schon.';if(n===c.name)return;
-  many([['cats/'+c.id,d=>d.update({name:n})],...items.filter(x=>x.raw===c.name).map(x=>[path(x.id),d=>d.update({cat:n})]),...tpl.filter(x=>x.raw===c.name).map(x=>['tpl/'+x.id,d=>d.update({cat:n})])])});
+  many([putCat({...c,name:n}),...moveCat(inCat(c),n)])});
 const putCase=c=>['cases/'+c.id,d=>d.set({name:c.name,color:c.color,at:c.at})];
-function delCase(w){const c=ownCases.find(x=>x.id===w),l=items.filter(x=>x.who===w),t=tpl.filter(x=>x.who===w);if(!c)return;
-  $('h-ask').textContent='Koffer „'+c.name+'“ löschen?';$('ask-t').textContent=l.length||t.length?'Damit verschwinden auch '+(l.length===1?'die eine Sache':'die '+l.length+' Sachen')+' darin und seine Vorlage ('+t.length+').':'Der Koffer ist leer.';
-  $('ask-y').onclick=()=>{$('d-ask').close();if(can())many([...l.map(x=>del(path(x.id))),...t.map(x=>del('tpl/'+x.id)),del('cases/'+w)]).then(ok=>ok&&toast('Koffer „'+c.name+'“ gelöscht.',()=>many([putCase(c),...t.map(putTpl),...l.map(put)])))};$('d-ask').showModal()}
-const delCat=c=>{if(!can())return;const n=items.filter(x=>x.raw===c.name).length;many([del('cats/'+c.id)]).then(ok=>ok&&toast('Kategorie „'+c.name+'“ gelöscht.'+(n?' Ihre Sachen stehen jetzt unter Sonstiges.':''),()=>many([['cats/'+c.id,d=>d.set({name:c.name,at:c.at})]])))};
+function delCase(w){if(!can())return;if(K.length<2)return mErr('Ein Koffer muss übrig bleiben. Leg zuerst einen neuen an.');mErr();
+  const c=ownCases.find(x=>x.id===w),l=items.filter(x=>x.who===w),t=tpl.filter(x=>x.who===w),name=N[w],before=[...gone];
+  ask('Koffer „'+name+'“ löschen?',[l.length?things(l.length)+' darin '+(l.length===1?'wird':'werden')+' gelöscht, samt Haken.':'Der Koffer ist leer.',t.length&&'Auch seine Vorlage mit '+things(t.length)+' wird gelöscht. Sie steht dann bei der nächsten Reise nicht mehr zur Verfügung.','Die anderen Koffer und ihre Vorlagen bleiben unverändert. Das gilt auf allen Geräten.'],'Koffer löschen',()=>
+    many([...l.map(x=>del(path(x.id))),...t.map(x=>del('tpl/'+x.id)),c?del('cases/'+w):namesJob({},[...before,w])]).then(ok=>ok&&toast('Koffer „'+name+'“ gelöscht.',()=>many([c?putCase(c):namesJob({},before),...t.map(putTpl),...l.map(put)]))))}
+function delCat(c){if(!can())return;if(CATS.length<2)return mErr('Eine Kategorie muss übrig bleiben. Leg zuerst eine neue an.');mErr();
+  const l=inCat(c),n=l.filter(([p])=>p.startsWith('items')).length,t=l.length-n,rest=CATS.filter(k=>k!==c.name),to0=rest.includes(REST)?REST:rest.at(-1);
+  ask('Kategorie „'+c.name+'“ löschen?',['Nur die Überschrift verschwindet, in allen Koffern und Vorlagen.',l.length?[n&&things(n)+' in den Koffern',t&&(t===1?'1 Eintrag':t+' Einträge')+' in den Vorlagen'].filter(Boolean).join(' und ')+(l.length===1?' wird':' werden')+' nicht gelöscht, sondern in eine andere Kategorie verschoben.':'Sie ist leer, es wird nichts verschoben.'],'Kategorie löschen',to=>
+    many([/^base/.test(c.id)?putCat(c,true):del('cats/'+c.id),...moveCat(l,to||to0)]).then(ok=>ok&&toast('Kategorie „'+c.name+'“ gelöscht.',()=>many([putCat(c),...moveCat(l)]))),l.length?rest:null);if(l.length)$('ask-s').value=to0}
 document.querySelectorAll('#d-man [data-close],#d-ren [data-close],#d-ask [data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 
 async function start(s){
@@ -342,7 +373,7 @@ async function start(s){
     if(!q.metadata.fromCache)tplReady=true;K.forEach(k=>{if(openK!==k&&document.activeElement!==$('in-'+k))lock(k)});drawTpl();draw()},()=>{tplReady=false;drawTpl()});
   const list=(c,f,g)=>db.collection(c).onSnapshot(q=>g(q.docs.map(d=>({id:d.id,...f(d.data()||{})})).filter(x=>x.name).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1))),()=>{});
   list('cases',x=>({name:String(x.name??'').trim().slice(0,20),color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:COLORS[0],at:+x.at||0}),setCases);
-  list('cats',x=>({name:String(x.name??'').trim().slice(0,30),at:+x.at||0}),setCats);
+  list('cats',x=>({name:String(x.name??'').trim().slice(0,30),at:+x.at||0,gone:!!x.gone}),setCats);
   db.doc('meta/names').onSnapshot(d=>setNames(d.exists?d.data():null),()=>{});
   db.doc('meta/trip').onSnapshot(d=>{const n=d.exists?String(d.data().name??''):'';if(document.activeElement!==$('trip')){$('trip').value=n;tripSaved=n}},()=>{});
 }
