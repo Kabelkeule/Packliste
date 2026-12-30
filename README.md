@@ -27,3 +27,4 @@ service cloud.firestore {
 6. **Starten:** Seite öffnen, zum Home-Bildschirm hinzufügen, Code eingeben.
 
 Persönliche Listen gehören nicht in dieses Repository, sie liegen nur in der Datenbank.
+ .
