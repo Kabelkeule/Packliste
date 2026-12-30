@@ -61,7 +61,7 @@ const EYE=ico('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx=
 
 // Diese Fenster legt das Skript selbst an, damit zum Aktualisieren app.js allein genügt
 const flugHtml=$('c-flug').outerHTML;
-for(const i of['b-names','addAll','allBox'])$(i)?.remove(); // Reste älterer Fassungen von index.html
+for(const i of['b-names','addAll','allBox'])$(i)?.remove();document.querySelectorAll('.tap').forEach(e=>e.remove()); // Reste älterer Fassungen von index.html
 {const st=document.createElement('style');st.textContent=`.seg{flex-wrap:wrap;max-width:none}
 #d-man h3{margin-top:22px}#d-man li{min-height:48px}#d-man li .t{flex:1;padding:6px 0}#d-man li small{color:var(--soft);font-size:14px;margin-left:8px}
 #d-man .dot{flex:none;width:16px;height:16px;border-radius:5px;margin-right:12px}#d-man .add{margin-top:10px}#d-man .add .key{width:48px;padding:0;font-size:26px;line-height:1}
@@ -271,18 +271,15 @@ $('trip').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 const state=()=>({view,onlyOpen,drafts:Object.fromEntries(['tpl',...K].map(k=>[k,$('in-'+k).value])),edit:editId&&!editTpl?{id:editId,...form()}:null});
 const snap=()=>window.claude?.hot?.snapshot?.(state);
 addEventListener('input',snap);
-// Handy: Solange die Vorlage zu ist, liegt eine unsichtbare Fläche (tap-…) über dem Feld. Der erste Tipp trifft sie und
-// klappt nur die Vorlage auf, der zweite trifft das Feld selbst, und iOS öffnet die Tastatur ganz normal.
-const touch=matchMedia('(pointer:coarse)'),hints={};
-const lock=k=>{const i=$('in-'+k);hints[k]??=i.placeholder;i.placeholder=hints[k];$('tap-'+k).hidden=!(touch.matches&&tplOf(k).length>0)};
+// Ein Tipp ins Suchfeld klappt die Vorlage auf und öffnet zugleich die Tastatur
+const touch=matchMedia('(pointer:coarse)');
 const toTop=k=>{if(innerWidth<680)setTimeout(()=>$('in-'+k).form.scrollIntoView({block:'start'}),300)};
-const unfold=k=>{if(openK===k)return;if(openK)lock(openK);openK=k;openAt=Date.now();$('tap-'+k).hidden=true;$('sug-'+k).lastChild.scrollTop=0;draw()};
-const shut=()=>{const k=openK;if(!k)return;openK=null;lock(k);if(document.activeElement===$('in-'+k))$('in-'+k).blur();draw()};
+const unfold=k=>{if(openK===k)return;openK=k;openAt=Date.now();$('sug-'+k).lastChild.scrollTop=0;draw()};
+const shut=()=>{const k=openK;if(!k)return;openK=null;if(document.activeElement===$('in-'+k))$('in-'+k).blur();draw()};
 // Zuklappen erst nach dem Klick, damit nichts unter dem Finger verrutscht
 document.addEventListener('click',e=>{const p=e.composedPath(),k=openK;if(!k||(Date.now()-openAt<400&&!e.target.closest('.shut'))||p.some(n=>n.nodeName==='DIALOG'||n.id==='toast'))return;if(e.target.closest('.shut')||!p.some(n=>n.id==='sug-'+k||n.id==='new-'+k||n===$('in-'+k).form))shut()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))shut()});
-const wireField=w=>{$('new-'+w).onclick=()=>$('in-'+w).form.requestSubmit();$('in-'+w).addEventListener('input',draw);$('in-'+w).addEventListener('focus',()=>{unfold(w);if(hints[w])$('in-'+w).placeholder=hints[w];toTop(w)});
-  $('tap-'+w).onclick=()=>{const a=document.activeElement;if(a?.matches('.add input'))a.blur();unfold(w);$('in-'+w).placeholder='Nochmal tippen zum Schreiben';toTop(w)}};
+const wireField=w=>{$('new-'+w).onclick=()=>$('in-'+w).form.requestSubmit();$('in-'+w).addEventListener('input',draw);$('in-'+w).addEventListener('focus',()=>{unfold(w);toTop(w)})};
 K.forEach(wireField);
 
 // ---- Eigene Koffer (Sammlung cases) und Kategorien (Sammlung cats) ----
@@ -306,7 +303,7 @@ function syncCases(){let ids=[...baseK.filter(w=>!gone.includes(w)),...ownCases.
   P.splice(0,P.length,...PERS.filter(w=>K.includes(w)));
   if(want&&K.includes(want)){view=want;want=null}
   labels()}
-function labels(){for(const w of K){const v=N[w],f=$('in-'+w).form;$('v-'+w).textContent=v;$('c-'+w).querySelector('h2').textContent=v;$('c-'+w).setAttribute('aria-label','Packliste '+v);$('in-'+w).setAttribute('aria-label',v+': suchen oder hinzufügen');f.lastElementChild.setAttribute('aria-label',v+': hinzufügen');$('e-who').querySelector('[value="'+w+'"]').textContent=v;$('b-tpl-'+w).textContent=tplName(w);if(openK!==w&&document.activeElement!==$('in-'+w))lock(w)}
+function labels(){for(const w of K){const v=N[w],f=$('in-'+w).form;$('v-'+w).textContent=v;$('c-'+w).querySelector('h2').textContent=v;$('c-'+w).setAttribute('aria-label','Packliste '+v);$('in-'+w).setAttribute('aria-label',v+': suchen oder hinzufügen');f.lastElementChild.setAttribute('aria-label',v+': hinzufügen');$('e-who').querySelector('[value="'+w+'"]').textContent=v;$('b-tpl-'+w).textContent=tplName(w);}
   document.querySelector('h1').textContent=P.length?'Packliste von '+P.map(w=>N[w]).join(' und '):'Packliste';draw();drawTpl();drawMan()}
 const fit=x=>{x.cat=CATS.includes(x.raw)?x.raw:REST;return x};
 function setCats(l){const on=BASE.map((n,i)=>{const o=l.find(c=>c.id==='base'+i);return o?.gone?null:{id:'base'+i,name:o?.name||n,at:i}}),last=on.pop(),seenN=new Set();
@@ -370,7 +367,7 @@ async function start(s){
   },dead);
   db.collection('tpl').onSnapshot(q=>{
     tpl=q.docs.map(d=>{const x=d.data()||{},who=x.who||'p1';return{id:d.id,who,ids:[d.id],of:[who],text:String(x.text??''),qty:Math.max(1,+x.qty||1),raw:String(x.cat??REST),at:+x.at||0,hid:!!x.hid}}).map(fit).sort(abc);
-    if(!q.metadata.fromCache)tplReady=true;K.forEach(k=>{if(openK!==k&&document.activeElement!==$('in-'+k))lock(k)});drawTpl();draw()},()=>{tplReady=false;drawTpl()});
+    if(!q.metadata.fromCache)tplReady=true;drawTpl();draw()},()=>{tplReady=false;drawTpl()});
   const list=(c,f,g)=>db.collection(c).onSnapshot(q=>g(q.docs.map(d=>({id:d.id,...f(d.data()||{})})).filter(x=>x.name).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1))),()=>{});
   list('cases',x=>({name:String(x.name??'').trim().slice(0,20),color:/^#[0-9a-f]{6}$/i.test(x.color)?x.color:COLORS[0],at:+x.at||0}),setCases);
   list('cats',x=>({name:String(x.name??'').trim().slice(0,30),at:+x.at||0,gone:!!x.gone}),setCats);
