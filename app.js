@@ -30,7 +30,10 @@ G('g-form').onsubmit=async e=>{e.preventDefault();const b=G('g-go');b.disabled=t
   catch(x){say(({'auth/network-request-failed':'Keine Internetverbindung. Für die erste Anmeldung brauchst du Netz.','auth/too-many-requests':'Zu viele Versuche. Warte ein paar Minuten.','auth/operation-not-allowed':'In Firebase ist die Anmeldung mit E-Mail und Passwort noch nicht eingeschaltet (Schritt 3).','auth/configuration-not-found':'In Firebase ist die Anmeldung noch nicht eingerichtet (Schritt 3).'})[x.code]||(/api-key/.test(x.code)?'Der Inhalt von config.js stimmt nicht (Schritt 5).':'Der Zugangscode stimmt nicht.'),true)}
   b.disabled=false};
 (async()=>{
-  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker'in navigator){const sw=navigator.serviceWorker,had=!!sw.controller,born=Date.now();let once=false;
+    // Neue Fassung da: gleich nach dem Öffnen still neu laden, später nur anbieten
+    const neu=()=>{if(once)return;once=true;const busy=document.querySelector('dialog[open]')||document.activeElement?.matches('input,select');if(Date.now()-born<15000&&!busy)location.reload();else window.plToast?.('Es gibt eine neue Fassung der Packliste.',()=>location.reload(),'Neu laden')};
+    sw.addEventListener('message',e=>{if(e.data==='neu')neu()});sw.addEventListener('controllerchange',()=>{if(had)neu()});sw.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}
   let t='';try{t=await(await fetch('config.js')).text()}catch{}
   const cfg={};for(const m of t.matchAll(/(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId)["'“”„]?\s*:\s*["'“”„‘’`]([^"'“”„‘’`]+)/g))cfg[m[1]]=m[2].trim();
   if(!cfg.apiKey||!cfg.projectId)return say('Fast fertig: In config.js fehlen noch deine Firebase-Daten (Schritt 5 der Anleitung).');
@@ -374,5 +377,5 @@ async function start(s){
   db.doc('meta/names').onSnapshot(d=>setNames(d.exists?d.data():null),()=>{});
   db.doc('meta/trip').onSnapshot(d=>{const n=d.exists?String(d.data().name??''):'';if(document.activeElement!==$('trip')){$('trip').value=n;tripSaved=n}},()=>{});
 }
-window.plFail=fail;start();
+window.plFail=fail;window.plToast=toast;start();
 }
