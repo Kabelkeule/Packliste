@@ -78,7 +78,7 @@ dialog:focus-visible{outline:none}#ask-t p{margin:0 0 12px}#ask-y{background:#b3
 <h3>Koffer</h3><ul id="m-cases"></ul><form class="add" id="m-fcase"><input id="m-case" aria-label="Neuer Koffer" placeholder="Neuer Koffer" maxlength="20" autocomplete="off" enterkeyhint="done"><button class="key" aria-label="Koffer hinzufügen">+</button></form>
 <h3>Kategorien</h3><ul id="m-cats"></ul><form class="add" id="m-fcat"><input id="m-cat" aria-label="Neue Kategorie" placeholder="Neue Kategorie" maxlength="30" autocomplete="off" enterkeyhint="done"><button class="key" aria-label="Kategorie hinzufügen">+</button></form></dialog>
 <dialog id="d-ren" aria-labelledby="h-ren"><form id="f-ren"><h2 id="h-ren"></h2><label>Name<input id="r-name" required autocomplete="off"></label><p id="r-err" role="alert" hidden></p><div class="acts"><button class="key">Speichern</button><button type="button" data-close>Abbrechen</button></div></form></dialog>
-<dialog id="d-ask" aria-labelledby="h-ask"><h2 id="h-ask"></h2><div id="ask-t"></div><label id="ask-l" hidden>Sachen verschieben nach<select id="ask-s"></select></label><div class="acts"><button type="button" class="key" id="ask-y"></button><button type="button" class="out" data-close autofocus>Abbrechen</button></div></dialog>`)}
+<dialog id="d-ask" aria-labelledby="h-ask"><h2 id="h-ask"></h2><div id="ask-t"></div><label id="ask-l" hidden>Sachen verschieben nach<select id="ask-s"></select></label><div class="acts"><button type="button" class="key" id="ask-y"></button><button type="button" class="out" id="ask-n" hidden></button><button type="button" class="out" data-close autofocus>Abbrechen</button></div></dialog>`)}
 let tHid;
 {const el=(t,id,txt,c)=>{const e=document.createElement(t);if(id)e.id=id;e.textContent=txt||'';e.className=c||'';if(t==='button')e.type='button';return e};
   const m=el('button','t-mode','','out');m.style.cssText='width:100%;margin-top:10px';$('t-all').after(m);
@@ -133,8 +133,8 @@ function drawSug(k){const i=$('in-'+k),q=query(k),own=tplOf(k);
   box.hidden=!l.length&&!full;box.querySelector('h3').textContent=full?'Alles aus der Vorlage ist schon eingepackt':tplName(k);box.querySelector('.shut').hidden=!!q;
   let cat='';
   place(ul,l.flatMap(t=>{const li=document.createElement('li'),b=document.createElement('button'),n=document.createElement('span'),e=document.createElement('em');b.type='button';n.textContent=(t.qty>1?t.qty+'× ':'')+t.text;e.textContent='Einpacken';b.append(n,e);const pen=document.createElement('button');pen.type='button';pen.className='pen';pen.innerHTML=PEN;pen.setAttribute('aria-label',t.text+' in der Vorlage bearbeiten');pen.onclick=()=>openEdit(t.id,null,t);li.append(b,pen);
-    b.onclick=()=>{if(!can()||has(k,t))return;const z=parse(i.value.trim()).qty;i.value='';if(!touch.matches)i.focus({preventScroll:true});snap();
-      many([pack(k,t,z>1?z:t.qty)]);draw();toast('„'+t.text+'“ liegt jetzt '+bei(k)+'.')};if(q||t.cat===cat)return[li];cat=t.cat;const g=document.createElement('li');g.className='g';g.textContent=cat;return[g,li]}));ul.scrollTop=top;return l.length}
+    b.onclick=()=>{if(!can()||has(k,t))return;guard(k,[t.text],()=>{const z=parse(i.value.trim()).qty;i.value='';if(!touch.matches)i.focus({preventScroll:true});snap();
+      many([pack(k,t,z>1?z:t.qty)]);draw();toast('„'+t.text+'“ liegt jetzt '+bei(k)+'.')})};if(q||t.cat===cat)return[li];cat=t.cat;const g=document.createElement('li');g.className='g';g.textContent=cat;return[g,li]}));ul.scrollTop=top;return l.length}
 const pack=(w,t,qty,k=0)=>{const d=inTpl(t.text,w)||t;return put({who:w,text:d.text,qty,cat:d.cat,done:false,at:Date.now()+k,tid:d.id})};
 function drawNew(k){const m=parse($('in-'+k).value.trim()),b=$('new-'+k);
   b.hidden=!query(k)||!!inCase(k,m.text)||tplOf(k).some(t=>same(t.text,m.text));b.textContent='+ „'+(m.qty>1?m.qty+'× ':'')+m.text+'“ neu hinzufügen'}
@@ -174,7 +174,7 @@ const wireAdd=f=>f.onsubmit=e=>{e.preventDefault();const i=f.querySelector('inpu
   if(dup)return toast('„'+dup.text+'“ steht schon '+bei(w)+'.',more('items/',[dup],p.qty),'Menge +'+p.qty);
   // Steht die Sache genau so in der Vorlage, kommt sie direkt in den Koffer. Alles andere öffnet erst das Fenster.
   const t=inTpl(p.text,w);
-  if(t)many([...learn(w,t).jobs,pack(w,t,p.qty>1?p.qty:t.qty)]).then(back);else{i.value=s;draw();openNew(w,p,i)}};
+  i.value=s;draw();if(t)guard(w,[t.text],()=>{i.value='';draw();many([...learn(w,t).jobs,pack(w,t,p.qty>1?p.qty:t.qty)]).then(back)});else openNew(w,p,i)};
 document.querySelectorAll('form[data-who]').forEach(wireAdd);
 
 const err=m=>{$('e-err').textContent=m||'';$('e-err').hidden=!m};
@@ -193,8 +193,8 @@ function saveNew(f){const{w,input}=editNew;
     return many([['tpl/'+id,d=>d.set({text:f.text,qty:f.qty,cat:f.cat,who:tplWho,at:Date.now()})]]).then(ok=>{if(ok){trows.get(id)?.scrollIntoView({block:'center'});toast('„'+f.text+'“ steht jetzt unter '+f.cat+'.')}})}
   const all=f.who==='all'?P:[f.who],neu=all.filter(q=>!inCase(q,f.text));
   if(!neu.length)return err('„'+f.text+'“ steht schon '+all.map(q=>bei(q)).join(' und ')+'.');
-  input.value='';$('d-edit').close();
-  many(neu.flatMap((q,k)=>{const l=learn(q,f,k);return[...l.jobs,put({...f,who:q,done:false,at:Date.now()+k,tid:l.id})]})).then(ok=>ok&&toast('„'+f.text+'“ liegt jetzt '+neu.map(q=>bei(q)).join(' und ')+' und steht in der Vorlage.'));draw()}
+  guard(f.who,[f.text],()=>{input.value='';$('d-edit').close();
+  many(neu.flatMap((q,k)=>{const l=learn(q,f,k);return[...l.jobs,put({...f,who:q,done:false,at:Date.now()+k,tid:l.id})]})).then(ok=>ok&&toast('„'+f.text+'“ liegt jetzt '+neu.map(q=>bei(q)).join(' und ')+' und steht in der Vorlage.'));draw()})}
 function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=CATS.includes(d.cat)?d.cat:REST;catField();$('l-who').hidden=false;$('l-who').firstChild.data=t?'In welcher Vorlage':'In welchem Koffer';$('e-who').value=d.who;$('copy').hidden=!!editTpl;$('hide').hidden=!editTpl;$('learn').hidden=!!t||!!inTpl(x.text,x.who);if(t)$('hide').textContent=t.hid?'Wieder einblenden':'Für diese Reise ausblenden';
   if(!t){$('copy').replaceChildren(...K.filter(w=>w!==x.who).map(w=>{const b=document.createElement('button');b.type='button';b.className='out';b.textContent=P.includes(w)?'Für '+N[w]+' kopieren':'In „'+N[w]+'“ kopieren';b.onclick=()=>copyTo(w);return b}))}if(!$('d-edit').open)$('d-edit').showModal()}
 const form=()=>({text:$('e-text').value.trim(),qty:Math.min(99,Math.max(1,Math.round(+$('e-qty').value)||1)),cat:$('e-cat').value==='+'?(n=>CATS.find(c=>same(c,n))||n)($('e-ncat').value.trim()):$('e-cat').value,who:$('e-who').value});
@@ -211,12 +211,18 @@ $('f-edit').onsubmit=e=>{e.preventDefault();const f=form(),id=editId;if(!f.text|
     $('d-edit').close();many(jobs).then(ok=>ok&&move&&toast('„'+f.text+'“ steht jetzt in der Vorlage von '+N[f.who]+'.'+(c?' Im Koffer „'+N[y.who]+'“ bleibt es liegen.':''),()=>many([putTpl(y),...(c?[put(c)]:[])])));return}
   const x=items.find(y=>y.id===id);if(!x)return $('d-edit').close();
   if((!same(x.text,f.text)||x.who!==f.who)&&inCase(f.who,f.text,id))return err('„'+f.text+'“ steht schon '+bei(f.who)+'.');
-  $('d-edit').close();write(path(id),d=>d.update(f)).catch(fail)};
-const copyTo=o=>{const x=items.find(y=>y.id===editId);if(!x||!can())return;const f=form();if(!f.text||!catOk(f))return;if(inCase(o,f.text))return err('„'+f.text+'“ steht schon '+bei(o)+'.');$('d-edit').close();many([put({...f,who:o,done:false,at:Date.now()})]).then(ok=>ok&&toast('Liegt jetzt auch '+bei(o)+'.'))};
+  const go=()=>{$('d-edit').close();write(path(id),d=>d.update(f)).catch(fail)};if(same(x.text,f.text)&&x.who===f.who)go();else guard(f.who,[f.text],go,id)};
+const copyTo=o=>{const x=items.find(y=>y.id===editId);if(!x||!can())return;const f=form();if(!f.text||!catOk(f))return;if(inCase(o,f.text))return err('„'+f.text+'“ steht schon '+bei(o)+'.');guard(o,[f.text],()=>{$('d-edit').close();many([put({...f,who:o,done:false,at:Date.now()})]).then(ok=>ok&&toast('Liegt jetzt auch '+bei(o)+'.'))},x.id)};
 // Vor jedem Löschen: ein Fenster, das genau sagt, was passiert. Erst der rote Knopf löscht. moveTo: Auswahl „verschieben nach“
-function ask(title,lines,btn,fn,moveTo){$('h-ask').textContent=title;$('ask-t').replaceChildren(...lines.filter(Boolean).map(l=>{const e=document.createElement('p');e.textContent=l;return e}));
+function ask(title,lines,btn,fn,moveTo,soft){$('h-ask').textContent=title;$('ask-t').replaceChildren(...lines.filter(Boolean).map(l=>{const e=document.createElement('p');e.textContent=l;return e}));
   $('ask-l').hidden=!moveTo;$('ask-s').replaceChildren(...(moveTo||[]).map(c=>{const o=document.createElement('option');o.textContent=o.value=c;return o}));
-  $('ask-y').textContent=btn;$('ask-y').onclick=()=>{const to=$('ask-s').value;$('d-ask').close();if(can())fn(to)};$('d-ask').showModal()}
+  $('ask-n').hidden=!soft?.alt;if(soft?.alt){$('ask-n').textContent=soft.alt[0];$('ask-n').onclick=()=>{$('d-ask').close();if(can())soft.alt[1]()}}
+  $('ask-y').style.cssText=soft?'background:var(--key);color:var(--onkey)':'';$('ask-y').textContent=btn;$('ask-y').onclick=()=>{const to=$('ask-s').value;$('d-ask').close();if(can())fn(to)};$('d-ask').showModal()}
+// Die Koffer der Personen dürfen dasselbe enthalten. Kommt etwas in einen anderen Koffer, das bei einer Person schon drin ist, erst nachfragen.
+// texts: Namen der Sachen, go(l): ausführen, l sind die Positionen in texts; notId: Eintrag, der gerade verschoben oder kopiert wird
+function guard(w,texts,go,notId){const all=texts.map((_,i)=>i),at=t=>P.filter(q=>inCase(q,t,notId)),dup=P.includes(w)?[]:all.filter(i=>at(texts[i]).length);
+  if(!dup.length)return go(all);const rest=all.filter(i=>!dup.includes(i)),one=dup.length===1;
+  ask(one?'„'+texts[dup[0]]+'“ ist schon eingetragen':dup.length+' Sachen sind schon eingetragen',[one?'Steht schon im Koffer '+at(texts[dup[0]]).map(q=>'von '+N[q]).join(' und ')+'.':dup.map(i=>texts[i]+' ('+at(texts[i]).map(q=>N[q]).join(', ')+')').join(', ')+'.',(one?'Soll es':'Sollen sie')+' trotzdem auch in den Koffer „'+N[w]+'“?'],rest.length?'Alle hinzufügen':'Trotzdem hinzufügen',()=>go(all),null,{alt:rest.length?['Nur die anderen',()=>go(rest)]:null})}
 const things=n=>n===1?'1 Sache':n+' Sachen',tplOwner=w=>P.includes(w)?'aus der Vorlage von '+N[w]:'aus der Vorlage „'+N[w]+'“';
 const del=p=>[p,d=>d.delete()],putTpl=y=>['tpl/'+y.id,d=>d.set({text:y.text,qty:y.qty,cat:y.raw,who:y.who,at:y.at,hid:y.hid})];
 // Mülleimer: ganz weg, aus dem Koffer und aus der Vorlage dieses Koffers. Für „nur diesmal nicht“ gibt es hideItem
@@ -235,7 +241,7 @@ const find=t=>has(tplWho,t);
 const trows=new Map(),tgroups={};
 function trow(t){let li=trows.get(t.id);
   if(!li){const id=t.id;li=document.createElement('li');li.innerHTML='<button type="button" class="pack"><span></span><em></em></button><button type="button">'+PEN+'</button>';
-    li.firstChild.onclick=()=>{const x=tpl.find(y=>y.id===id);if(!x||!can())return;if(x.hid||hideMode)return void hide([id],!x.hid);const f=find(x);if(!f)return void many([pack(tplWho,x,x.qty)]);
+    li.firstChild.onclick=()=>{const x=tpl.find(y=>y.id===id);if(!x||!can())return;if(x.hid||hideMode)return void hide([id],!x.hid);const f=find(x);if(!f)return guard(tplWho,[x.text],()=>many([pack(tplWho,x,x.qty)]));
       ask('„'+f.text+'“ herausnehmen?',['Wird aus dem Koffer „'+N[tplWho]+'“ genommen'+(f.done?', samt Haken':'')+'.','In der Vorlage bleibt es stehen, du kannst es jederzeit wieder einpacken.'],'Herausnehmen',()=>many([del(path(f.id))]).then(ok=>ok&&toast('„'+f.text+'“ herausgenommen.',()=>many([put(f)]))))};
     li.lastChild.onclick=()=>openEdit(id,null,tpl.find(y=>y.id===id));trows.set(id,li)}
   const on=!!find(t)&&!hideMode&&!t.hid;li.firstChild.setAttribute('aria-pressed',on);li.querySelector('span').textContent=(t.qty>1?t.qty+'× ':'')+t.text;li.querySelector('em').textContent=t.hid?'Einblenden':hideMode?'Ausblenden':on?'Im Koffer':'Einpacken';li.querySelector('span').style.opacity=t.hid?.65:1;li.lastChild.setAttribute('aria-label',t.text+' in der Vorlage bearbeiten');return li}
@@ -256,7 +262,7 @@ $('t-mode').onclick=()=>{hideMode=!hideMode;drawTpl()};
 tHid.lastChild.onclick=()=>{if(can())hide(tplOf(tplWho,true).filter(t=>t.hid).map(t=>t.id),false)};
 $('learn').onclick=()=>{const x=items.find(y=>y.id===editId);if(!x||!can())return;$('d-edit').close();const l=learn(x.who,x);many([...l.jobs,[path(x.id),d=>d.update({tid:l.id})]]).then(ok=>ok&&toast('„'+x.text+'“ steht jetzt in der Vorlage.'))};
 $('hide').onclick=()=>{const t=editTpl;if(!t||!can())return;$('d-edit').close();hide(t.ids,!t.hid).then(ok=>ok&&toast('„'+t.text+(t.hid?'“ ist wieder da.':'“ ist für diese Reise ausgeblendet.'),()=>hide(t.ids,t.hid)))};
-$('t-all').onclick=()=>{if(can())many(tplOf(tplWho).filter(t=>!find(t)).map((t,k)=>pack(tplWho,t,t.qty,k)))};
+$('t-all').onclick=()=>{if(!can())return;const w=tplWho,l=tplOf(w).filter(t=>!find(t));guard(w,l.map(t=>t.text),is=>many(is.map((i,k)=>pack(w,l[i],l[i].qty,k))))};
 const wireTpl=w=>$('b-tpl-'+w).onclick=()=>{if(!can())return;tplWho=w;hideMode=false;drawTpl();$('d-tpl').showModal();$('d-tpl').scrollTop=0};
 K.forEach(wireTpl);
 $('b-reset').onclick=()=>{if(!can())return;const l=items.filter(x=>x.done&&seen().includes(x.who));if(!l.length)return toast('Es ist nichts abgehakt.');
