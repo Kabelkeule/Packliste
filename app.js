@@ -180,7 +180,7 @@ document.querySelectorAll('form[data-who]').forEach(wireAdd);
 const err=m=>{$('e-err').textContent=m||'';$('e-err').hidden=!m};
 // Neuer Eintrag: gleiches Fenster wie beim Bearbeiten, gespeichert wird erst mit „Speichern“
 function openNew(w,p,input){editNew={w,input};editId=null;editTpl=null;err();$('h-edit').textContent=w==='tpl'?'Neu in der Vorlage':'Neu hinzufügen';$('e-text').value=p.text;$('e-qty').value=p.qty;$('e-cat').value=guess(p.text);catField();
-  $('l-who').hidden=w==='tpl';$('copy').hidden=$('del').hidden=$('hide').hidden=$('learn').hidden=true;$('e-all')?.remove();
+  $('l-who').hidden=w==='tpl';$('l-who').firstChild.data='In welchem Koffer';$('copy').hidden=$('del').hidden=$('hide').hidden=$('learn').hidden=true;$('e-all')?.remove();
   if(P.includes(w)&&P.length>1){const o=document.createElement('option');o.id='e-all';o.value='all';o.textContent=P.map(q=>N[q]).join(' und ');$('e-who').prepend(o)}
   if(w!=='tpl')$('e-who').value=w;
   if(touch.matches)document.activeElement?.blur();$('d-edit').showModal();if(touch.matches)document.activeElement?.blur()}
@@ -195,18 +195,20 @@ function saveNew(f){const{w,input}=editNew;
   if(!neu.length)return err('„'+f.text+'“ steht schon '+all.map(q=>bei(q)).join(' und ')+'.');
   input.value='';$('d-edit').close();
   many(neu.flatMap((q,k)=>{const l=learn(q,f,k);return[...l.jobs,put({...f,who:q,done:false,at:Date.now()+k,tid:l.id})]})).then(ok=>ok&&toast('„'+f.text+'“ liegt jetzt '+neu.map(q=>bei(q)).join(' und ')+' und steht in der Vorlage.'));draw()}
-function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=CATS.includes(d.cat)?d.cat:REST;catField();$('l-who').hidden=$('copy').hidden=!!editTpl;$('hide').hidden=!editTpl;$('learn').hidden=!!t||!!inTpl(x.text,x.who);if(t)$('hide').textContent=t.hid?'Wieder einblenden':'Für diese Reise ausblenden';
-  if(!t){$('e-who').value=d.who;$('copy').replaceChildren(...K.filter(w=>w!==x.who).map(w=>{const b=document.createElement('button');b.type='button';b.className='out';b.textContent=P.includes(w)?'Für '+N[w]+' kopieren':'In „'+N[w]+'“ kopieren';b.onclick=()=>copyTo(w);return b}))}if(!$('d-edit').open)$('d-edit').showModal()}
+function openEdit(id,d,t){const x=t||items.find(y=>y.id===id);if(!x)return;editId=id;editTpl=t||null;editNew=null;$('del').hidden=false;$('e-all')?.remove();d=d||x;err();$('h-edit').textContent=t?'Vorlage von '+t.of.map(w=>N[w]).join(' und '):'Eintrag bearbeiten';$('e-text').value=d.text;$('e-qty').value=d.qty;$('e-cat').value=CATS.includes(d.cat)?d.cat:REST;catField();$('l-who').hidden=false;$('l-who').firstChild.data=t?'In welcher Vorlage':'In welchem Koffer';$('e-who').value=d.who;$('copy').hidden=!!editTpl;$('hide').hidden=!editTpl;$('learn').hidden=!!t||!!inTpl(x.text,x.who);if(t)$('hide').textContent=t.hid?'Wieder einblenden':'Für diese Reise ausblenden';
+  if(!t){$('copy').replaceChildren(...K.filter(w=>w!==x.who).map(w=>{const b=document.createElement('button');b.type='button';b.className='out';b.textContent=P.includes(w)?'Für '+N[w]+' kopieren':'In „'+N[w]+'“ kopieren';b.onclick=()=>copyTo(w);return b}))}if(!$('d-edit').open)$('d-edit').showModal()}
 const form=()=>({text:$('e-text').value.trim(),qty:Math.min(99,Math.max(1,Math.round(+$('e-qty').value)||1)),cat:$('e-cat').value==='+'?(n=>CATS.find(c=>same(c,n))||n)($('e-ncat').value.trim()):$('e-cat').value,who:$('e-who').value});
 // Eine neu eingetippte Kategorie anlegen; ohne Namen gibt es einen Hinweis
 const catOk=f=>{if(!f.cat||f.cat==='+'){err('Gib der neuen Kategorie einen Namen.');return false}addCat(f.cat);return true};
 $('f-edit').onsubmit=e=>{e.preventDefault();const f=form(),id=editId;if(!f.text||!can()||!catOk(f))return;
   if(editNew)return saveNew(f);
-  if(editTpl){const e=editTpl,f2={};for(const k of['text','qty','cat'])if(f[k]!==e[k])f2[k]=f[k];
-    const docs=tpl.filter(y=>e.ids.includes(y.id));if(!docs.length||!Object.keys(f2).length)return $('d-edit').close();
-    for(const y of docs)if(!same(y.text,f.text)&&inTpl(f.text,y.who,y.id))return err('„'+f.text+'“ steht schon in der Vorlage von '+N[y.who]+'.');
-    const jobs=new Map();for(const y of docs){jobs.set('tpl/'+y.id,d=>d.update(f2));{const c=has(y.who,y);if(c)jobs.set(path(c.id),d=>d.update({...f2,tid:y.id}))}}
-    $('d-edit').close();many([...jobs]);return}
+  if(editTpl){const y=tpl.find(t=>t.id===id);if(!y)return $('d-edit').close();
+    const f2={},move=f.who!==y.who;for(const k of['text','qty','cat'])if(f[k]!==y[k])f2[k]=f[k];
+    if(!move&&!Object.keys(f2).length)return $('d-edit').close();
+    if((move||!same(y.text,f.text))&&inTpl(f.text,f.who,id))return err('„'+f.text+'“ steht schon in der Vorlage von '+N[f.who]+'.'+(move?' Du kannst es hier einfach löschen.':''));
+    // Beim Verschieben wechselt nur die Vorlage. Was schon im Koffer liegt, bleibt dort.
+    const c=has(y.who,y),jobs=[['tpl/'+id,d=>d.update(move?{...f2,who:f.who}:f2)]];if(c&&Object.keys(f2).length)jobs.push([path(c.id),d=>d.update({...f2,tid:id})]);
+    $('d-edit').close();many(jobs).then(ok=>ok&&move&&toast('„'+f.text+'“ steht jetzt in der Vorlage von '+N[f.who]+'.'+(c?' Im Koffer „'+N[y.who]+'“ bleibt es liegen.':''),()=>many([putTpl(y),...(c?[put(c)]:[])])));return}
   const x=items.find(y=>y.id===id);if(!x)return $('d-edit').close();
   if((!same(x.text,f.text)||x.who!==f.who)&&inCase(f.who,f.text,id))return err('„'+f.text+'“ steht schon '+bei(f.who)+'.');
   $('d-edit').close();write(path(id),d=>d.update(f)).catch(fail)};
